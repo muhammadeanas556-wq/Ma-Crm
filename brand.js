@@ -15,7 +15,7 @@
 //    /manifest.json (= /manifest.webmanifest)
 //    /brand/logo                the original uploaded logo
 //
-//  Cache busting: every logo gets a version = first 12 hex chars of its SHA-256.
+//  Cache busting: every logo gets a version = 12 hex chars of SHA-256(logo + ICON_STYLE).
 //  HTML pages are rendered with "?v=<version>" on every icon / manifest URL.
 //    URL with the CURRENT version → cached for a year (immutable; a new logo = a new URL)
 //    URL without / with an OLD version → always revalidated (no-cache + ETag)
@@ -42,6 +42,10 @@ const YEAR = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'public, no-cache';
 
 const sha = buf => crypto.createHash('sha256').update(buf).digest('hex');
+// Bump when the way icons are drawn changes: every logo gets a new version, so the old
+// icons stop matching, the admin's browser redraws them once, and all ?v= URLs change.
+const ICON_STYLE = '2';   // 2 = whole logo, fitted inside the iOS / Android masks, no white boxes
+const logoVersion = raw => sha(raw + '\n' + ICON_STYLE).slice(0, 12);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // "data:image/png;base64,...." → { mime, buf } | null
@@ -111,7 +115,7 @@ module.exports = function createBrand({
       if (raw) console.warn('[brand] saved logo is not a PNG/JPG/WEBP data URL — using the default icons');
       return { hasLogo: false, version: defaultVersion, logo: null, icons: { ...defaults }, iconsFresh: true };
     }
-    const version = sha(raw).slice(0, 12);
+    const version = logoVersion(raw);
     const rows = await dbAll(`SELECT name, version, data FROM brand_assets`);
     const icons = {};
     for (const r of rows) if (r.version === version && ICONS[r.name]) icons[r.name] = Buffer.from(r.data, 'base64');
@@ -307,7 +311,7 @@ module.exports = function createBrand({
       if (p.buf.length > MAX_LOGO_BYTES) return res.status(400).json({ success: false, message: 'Logo 2MB se choti honi chahiye' });
       const c = checkIcons(body.icons);
       if (c.error) return res.status(400).json({ success: false, message: 'Icons theek nahi bane: ' + c.error });
-      const version = sha(raw).slice(0, 12);
+      const version = logoVersion(raw);
       // Icons first, then the logo: if the second write fails, nothing points at half-saved data.
       await saveIcons(version, c.icons);
       await dbRun(`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, [LOGO_KEY, raw]);

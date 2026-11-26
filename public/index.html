@@ -124,6 +124,21 @@ body {
   margin-top: 2px;
 }
 
+/* ── Uploaded CRM logo ─────────────────────────────────────
+   The WHOLE image, in its own proportions: never cropped, stretched, put in a circle
+   or on a white box. Its box takes the logo's shape (wide logo = wide box), so a square,
+   wide or tall PNG / JPG / WebP always shows completely. Transparent stays transparent. */
+.brand-logo-img {
+  display: block; width: auto; height: 100%; max-width: 100%;
+  object-fit: contain; object-position: center;
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+}
+.has-logo { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+.sb-logo-mark.has-logo { width: auto; min-width: 40px; max-width: 112px; }
+.cv-logo-mark.has-logo { width: auto; min-width: 34px; max-width: 112px; }
+.logo-box.has-logo { width: auto !important; min-width: 64px; max-width: 180px; border-color: transparent !important; }
+.logo-box.has-logo > span { display: none; }
+
 .sb-nav {
   flex: 1; padding: 14px 14px;
   display: flex; flex-direction: column;
@@ -989,7 +1004,7 @@ body {
   box-shadow: 0 0 0 7px rgba(59,130,246,.10);
   position: relative; overflow: hidden; cursor: default;
 }
-.login-logo-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; padding: 13%; box-sizing: border-box; background: #fff; }
+.login-logo-ring.has-logo { width: auto; height: 84px; max-width: 240px; border: 0; overflow: visible; }
 .login-logo-mark-text {
   font-size: 28px; font-weight: 800; color: var(--white);
   font-family: var(--font); letter-spacing: -.03em;
@@ -1055,6 +1070,7 @@ body {
   .login-screen { align-items: flex-start; }
   .login-box { padding: 36px 22px 26px; border-radius: 18px; margin: auto 0; }
   .login-logo-ring { width: 76px; height: 76px; }
+  .login-logo-ring.has-logo { width: auto; height: 76px; max-width: 200px; }
   .login-logo-mark-text { font-size: 25px; }
   .login-title { font-size: 26px; }
 }
@@ -1062,6 +1078,7 @@ body {
   .login-screen { align-items: flex-start; }
   .login-box { margin: 0 auto; padding-top: 22px; }
   .login-logo-ring { width: 56px; height: 56px; margin-bottom: 10px; }
+  .login-logo-ring.has-logo { width: auto; height: 56px; }
   .login-sub { margin-bottom: 14px; }
 }
 #loginPhotoPicker { display: none; }
@@ -1638,7 +1655,7 @@ body:not(.is-staff) .staff-only { display: none !important; }
      ════════════════════════════════════════ -->
 <div class="client-view" id="clientView">
   <div class="cv-header">
-    <div class="cv-logo-mark">MA</div>
+    <div class="cv-logo-mark" id="cv-logo-mark"><span id="cv-logo-text">MA</span><img id="cv-logo-img" class="brand-logo-img" src="" alt="Logo" style="display:none"/></div>
     <div>
       <div class="cv-logo-name" id="cv-logo-name">MA CRM</div>
       <div class="cv-logo-tag">Order Tracker</div>
@@ -1671,7 +1688,7 @@ body:not(.is-staff) .staff-only { display: none !important; }
   <div class="sb-logo" onclick="if(typeof role!=='undefined'&&role==='admin')document.getElementById('crm-logo-input').click()" title="CRM logo (Admin can change)" style="cursor:pointer;position:relative" onmouseenter="document.getElementById('sb-logo-cam').style.opacity='1'" onmouseleave="document.getElementById('sb-logo-cam').style.opacity='0'">
     <div class="sb-logo-mark" id="sb-logo-mark" style="position:relative;overflow:hidden;flex-shrink:0">
       <span id="sb-logo-text">MA</span>
-      <img id="sb-logo-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0;border-radius:7px"/>
+      <img id="sb-logo-img" class="brand-logo-img" src="" alt="Logo" style="display:none"/>
     </div>
     <div>
       <div class="sb-logo-name" id="sb-logo-name">MA CRM</div>
@@ -2176,13 +2193,13 @@ body:not(.is-staff) .staff-only { display: none !important; }
         <div class="card-body" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px">
           <!-- Business Logo -->
           <div style="position:relative;flex-shrink:0">
-            <div id="report-logo-wrap" onclick="document.getElementById('report-logo-input').click()"
+            <div id="report-logo-wrap" class="logo-box" onclick="document.getElementById('report-logo-input').click()"
                  style="width:64px;height:64px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;font-family:var(--mono);cursor:pointer;border:2px solid var(--border2);overflow:hidden;position:relative"
                  title="Click to upload business logo"
                  onmouseenter="document.getElementById('report-logo-cam').style.opacity='1'"
                  onmouseleave="document.getElementById('report-logo-cam').style.opacity='0'">
               <span id="report-logo-text">MA</span>
-              <img id="report-logo-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0;border-radius:8px"/>
+              <img id="report-logo-img" class="brand-logo-img" src="" alt="Logo" style="display:none"/>
               <div id="report-logo-cam" style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;transition:opacity .2s;border-radius:8px">📷</div>
             </div>
             <input type="file" id="report-logo-input" accept="image/*" style="display:none" onchange="handleReportLogoUpload(this)"/>
@@ -2272,11 +2289,11 @@ body:not(.is-staff) .staff-only { display: none !important; }
             <!-- Logo preview -->
             <div onclick="document.getElementById('crm-logo-input2').click()" title="Click to change logo"
                  style="width:64px;height:64px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;font-family:var(--mono);cursor:pointer;border:2px solid var(--border2);overflow:hidden;flex-shrink:0;position:relative"
-                 id="crm-logo-preview-wrap"
+                 id="crm-logo-preview-wrap" class="logo-box"
                  onmouseenter="document.getElementById('crm-logo-cam2').style.opacity='1'"
                  onmouseleave="document.getElementById('crm-logo-cam2').style.opacity='0'">
               <span id="crm-logo-preview-text">MA</span>
-              <img id="crm-logo-preview-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0"/>
+              <img id="crm-logo-preview-img" class="brand-logo-img" src="" alt="Logo" style="display:none"/>
               <div id="crm-logo-cam2" style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;opacity:0;transition:opacity .2s;border-radius:8px">📷</div>
               <input type="file" id="crm-logo-input2" accept="image/*" style="display:none" onchange="handleCrmLogoUpload(this)"/>
             </div>
@@ -5009,7 +5026,7 @@ function printReport() {
   // Logo — use saved CRM logo if available
   const logoUrl = localStorage.getItem('macrm_logo') || null;
   const logoHtml = logoUrl
-    ? `<img src="${logoUrl}" style="width:48px;height:48px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid #e5e7eb;flex-shrink:0"/>`
+    ? `<img src="${logoUrl}" alt="Logo" style="height:48px;width:auto;max-width:180px;object-fit:contain;object-position:center;flex-shrink:0"/>`
     : `<div class="logo-mark">MA</div>`;
 
   // Stat cards HTML — colorful gradient matching screenshot
@@ -5275,16 +5292,79 @@ function brandBackgroundFor(img) {
   return '#ffffff';
 }
 
-// Draws the logo centred in a size×size square, keeping its proportions (contain).
-function drawBrandIcon(img, size, background, paddingRatio) {
+// Average colour of each edge of the logo (used to fill the space around a non-square
+// logo on the iPhone / Android icon, so it blends in instead of showing white bars).
+function brandEdgeColors(img) {
+  try {
+    const n = 48, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    let transparent = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 200) transparent++;
+    const e = 2;   // edge thickness in sample pixels
+    const avg = (x0, y0, x1, y1, borderOnly) => {
+      let r = 0, g = 0, b = 0, k = 0;
+      for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++) {
+        if (borderOnly && xx >= e && xx < n - e && y >= e && y < n - e) continue;
+        const i = (y * n + xx) * 4;
+        if (d[i + 3] < 200) continue;
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; k++;
+      }
+      return k ? `rgb(${Math.round(r / k)},${Math.round(g / k)},${Math.round(b / k)})` : null;
+    };
+    const top = avg(0, 0, n, e), bottom = avg(0, n - e, n, n), left = avg(0, 0, e, n), right = avg(n - e, 0, n, n);
+    const all = avg(0, 0, n, n, true);
+    return { transparent: transparent > n * n * 0.05, top, bottom, left, right, all };
+  } catch (e) { return null; }   // unreadable image → caller falls back to a solid colour
+}
+
+// Biggest scale (0–1, relative to the icon side) at which the WHOLE logo stays visible:
+//   'rounded' = iPhone Home Screen / launcher rounded square (corner radius ≈ 23%)
+//   'circle'  = Android maskable safe zone (circle, 80% of the side)
+//   'none'    = plain square (favicon)
+function brandFitScale(w, h, mask) {
+  const m = Math.max(w, h), nw = w / m, nh = h / m;
+  const fits = k => {
+    const a = k * nw / 2, b = k * nh / 2;           // half width / height, icon side = 1
+    if (mask === 'circle') return a * a + b * b <= 0.4 * 0.4;
+    if (mask === 'rounded') {
+      const r = 0.23, cx = 0.5 - a, cy = 0.5 - b;   // gap between logo corner and icon edge
+      return cx >= r || cy >= r || (r - cx) * (r - cx) + (r - cy) * (r - cy) <= r * r;
+    }
+    return true;
+  };
+  if (fits(1)) return mask === 'none' ? 1 : 0.97;  // small breathing space inside masks
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  return lo * 0.97;
+}
+
+// Draws the COMPLETE logo centred in a size×size square, keeping its proportions:
+// never cropped, stretched or recoloured. `fill`: null = transparent around the logo,
+// { solid: '#fff' } = one colour, { edges } = continue the logo's own edge colours.
+function drawBrandIcon(img, size, mask, fill) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (background) { ctx.fillStyle = background; ctx.fillRect(0, 0, size, size); }
-  const box = size * (1 - 2 * (paddingRatio || 0));
-  const scale = Math.min(box / img.naturalWidth, box / img.naturalHeight);
+  const k = brandFitScale(img.naturalWidth, img.naturalHeight, mask) * size;
+  const scale = k / Math.max(img.naturalWidth, img.naturalHeight);
   const dw = Math.max(1, Math.round(img.naturalWidth * scale));
   const dh = Math.max(1, Math.round(img.naturalHeight * scale));
+  const dx = Math.round((size - dw) / 2), dy = Math.round((size - dh) / 2);
+  if (fill && fill.solid) { ctx.fillStyle = fill.solid; ctx.fillRect(0, 0, size, size); }
+  if (fill && fill.edges) {
+    const ed = fill.edges, paint = (c, x, y, w, h) => { if (c && w > 0 && h > 0) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); } };
+    paint(ed.all || '#ffffff', 0, 0, size, size);
+    if (dw >= dh) {   // wide logo → space above / below takes the top / bottom edge colour
+      paint(ed.top, 0, 0, size, dy + 1);
+      paint(ed.bottom, 0, dy + dh - 1, size, size - dy - dh + 1);
+    } else {          // tall logo → space left / right takes the left / right edge colour
+      paint(ed.left, 0, 0, dx + 1, size);
+      paint(ed.right, dx + dw - 1, 0, size - dx - dw + 1, size);
+    }
+  }
   // Halve step by step for big reductions (sharper small icons than one big jump)
   let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
   while (sw / 2 >= dw && sh / 2 >= dh) {
@@ -5296,20 +5376,26 @@ function drawBrandIcon(img, size, background, paddingRatio) {
     src = step; sw = step.width; sh = step.height;
   }
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src, 0, 0, sw, sh, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
+  ctx.drawImage(src, 0, 0, sw, sh, dx, dy, dw, dh);
   return canvas.toDataURL('image/png');
 }
 
 async function buildBrandIcons(src) {
   const img = await loadBrandImage(src);
-  const bg = brandBackgroundFor(img);
+  const edges = brandEdgeColors(img);
+  const transparentLogo = !edges || edges.transparent;
+  // iPhone and Android maskable icons cannot be transparent (iOS paints it black):
+  // transparent logo → plain light/dark colour behind it; photo/solid logo → its own edge colours.
+  const opaque = transparentLogo ? { solid: brandBackgroundFor(img) } : { edges };
+  // PWA "any" icons support transparency → a transparent logo stays transparent.
+  const pwa = transparentLogo ? null : { edges };
   return {
     icons: {
-      'favicon-32':        drawBrandIcon(img, 32, null, 0),    // browser tab: transparent stays transparent
-      'apple-touch-icon':  drawBrandIcon(img, 180, bg, 0),     // iOS paints transparency black → solid background
-      'icon-192':          drawBrandIcon(img, 192, bg, 0),
-      'icon-512':          drawBrandIcon(img, 512, bg, 0),
-      'icon-maskable-512': drawBrandIcon(img, 512, bg, 0.1),   // Android adaptive icons crop the edges → safe margin
+      'favicon-32':        drawBrandIcon(img, 32, 'none', null),        // browser tab: transparent stays transparent
+      'apple-touch-icon':  drawBrandIcon(img, 180, 'rounded', opaque),  // iPhone "Add to Home Screen"
+      'icon-192':          drawBrandIcon(img, 192, 'rounded', pwa),
+      'icon-512':          drawBrandIcon(img, 512, 'rounded', pwa),
+      'icon-maskable-512': drawBrandIcon(img, 512, 'circle', opaque),   // Android adaptive icon safe zone
     },
     width: img.naturalWidth, height: img.naturalHeight,
   };
@@ -5360,14 +5446,14 @@ function renderBrandStatus(info) {
   const box = document.getElementById('brand-status');
   if (!box || !info || !info.urls) return;
   const u = info.urls;
-  const tile = (src, px, label) => `<a href="${src}" target="_blank" rel="noopener" title="${label}" style="display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--muted)">
-      <img src="${src}" alt="${label}" style="width:${px}px;height:${px}px;border-radius:${Math.round(px * 0.22)}px;border:1px solid var(--border2);background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px"/>
+  const tile = (src, px, label, round = true) => `<a href="${src}" target="_blank" rel="noopener" title="${label}" style="display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--muted)">
+      <img src="${src}" alt="${label}" style="width:${px}px;height:${px}px;border-radius:${round ? Math.round(px * 0.22) : 0}px;border:1px solid var(--border2);background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px"/>
       <span style="font-family:var(--mono);font-size:9px">${label}</span></a>`;
   box.innerHTML = `
     <div style="border-top:1px solid var(--border2);padding-top:12px;margin-top:4px">
       <div style="font-weight:600;color:var(--white);margin-bottom:8px">Auto-generated icons ${info.iconsFresh ? '✅' : '⏳ ban rahe hain…'} <span style="font-family:var(--mono);font-weight:400;color:var(--muted)">v${info.version}</span></div>
       <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
-        ${tile(u.favicon32, 32, 'favicon 32')}
+        ${tile(u.favicon32, 32, 'favicon 32', false)}
         ${tile(u.appleTouchIcon, 60, 'iPhone 180')}
         ${tile(u.icon192, 64, 'PWA 192')}
         ${tile(u.icon512, 72, 'PWA 512')}
@@ -5438,42 +5524,35 @@ function applyCrmLogo(dataUrl) {
     else localStorage.removeItem('macrm_logo');
   } catch (e) { /* storage full / private mode */ }
 
-  // ── 1. Sidebar logo mark ────────────────────────────────
-  const sbText = document.getElementById('sb-logo-text');
-  const sbImg  = document.getElementById('sb-logo-img');
-
-  // ── 2. Team page CRM logo preview ──────────────────────
-  const prvText = document.getElementById('crm-logo-preview-text');
-  const prvImg  = document.getElementById('crm-logo-preview-img');
-
-  // ── 3. Login ring ───────────────────────────────────────
-  const loginRing = document.getElementById('loginLogoRing');
-
-  // ── 4. Monthly Report logo ──────────────────────────────
-  const rptText = document.getElementById('report-logo-text');
-  const rptImg  = document.getElementById('report-logo-img');
-
+  // Every on-page placement: [box, fallback "MA" text, <img>]. The box takes the logo's own
+  // shape (class has-logo), the <img> shows the whole image (class brand-logo-img).
   // (favicon / iPhone / PWA icons: updateBrandHead() — they come from the server's versioned files)
-
-  if (dataUrl) {
-    if (sbText) sbText.style.display = 'none';
-    if (sbImg)  { sbImg.src = dataUrl; sbImg.style.display = 'block'; }
-    if (prvText) prvText.style.display = 'none';
-    if (prvImg)  { prvImg.src = dataUrl; prvImg.style.display = 'block'; }
-    if (loginRing) {
-      loginRing.innerHTML = `<img alt="Logo"/><span class="cam-badge">📷</span>`;
-      loginRing.querySelector('img').src = dataUrl;
+  const $ = id => document.getElementById(id);
+  const spots = [
+    [$('sb-logo-mark'), $('sb-logo-text'), $('sb-logo-img')],                       // 1. sidebar
+    [$('crm-logo-preview-wrap'), $('crm-logo-preview-text'), $('crm-logo-preview-img')], // 2. CRM Logo settings
+    [$('report-logo-wrap'), $('report-logo-text'), $('report-logo-img')],           // 3. monthly report
+    [$('cv-logo-mark'), $('cv-logo-text'), $('cv-logo-img')],                       // 4. client order view
+  ];
+  for (const [box, text, img] of spots) {
+    if (box) box.classList.toggle('has-logo', !!dataUrl);
+    if (text) text.style.display = dataUrl ? 'none' : '';
+    if (img) {
+      if (dataUrl) { img.src = dataUrl; img.style.display = 'block'; }
+      else { img.removeAttribute('src'); img.style.display = 'none'; }
     }
-    if (rptText) rptText.style.display = 'none';
-    if (rptImg)  { rptImg.src = dataUrl; rptImg.style.display = 'block'; }
-  } else {
-    if (sbText) sbText.style.display = '';
-    if (sbImg)  { sbImg.src = ''; sbImg.style.display = 'none'; }
-    if (prvText) prvText.style.display = '';
-    if (prvImg)  { prvImg.src = ''; prvImg.style.display = 'none'; }
-    if (loginRing) loginRing.innerHTML = `<span class="login-logo-mark-text">MA</span><span class="cam-badge">📷</span>`;
-    if (rptText) rptText.style.display = '';
-    if (rptImg)  { rptImg.src = ''; rptImg.style.display = 'none'; }
+  }
+
+  // 5. Login screen (no circle / white disc around an uploaded logo)
+  const loginRing = $('loginLogoRing');
+  if (loginRing) {
+    loginRing.classList.toggle('has-logo', !!dataUrl);
+    if (dataUrl) {
+      loginRing.innerHTML = `<img class="brand-logo-img" alt="Logo"/><span class="cam-badge">📷</span>`;
+      loginRing.querySelector('img').src = dataUrl;
+    } else {
+      loginRing.innerHTML = `<span class="login-logo-mark-text">MA</span><span class="cam-badge">📷</span>`;
+    }
   }
 }
 

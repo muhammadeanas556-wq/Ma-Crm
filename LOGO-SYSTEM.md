@@ -12,7 +12,12 @@ Ek hi logo, har jagah. Admin Panel → Team/Settings → **CRM Logo** se upload 
 | PWA / Android | `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png` | 192, 512 |
 | Web App Manifest | `/manifest.json` (= `/manifest.webmanifest`) | — |
 
-Icons upload ke waqt admin ke browser mein **usi original logo** se banti hain: logo square mein fit hota hai, crop/stretch/recolour nahi hota. iPhone transparent hissa black kar deta hai, is liye Apple/PWA icons ke peeche white background lagta hai (logo khud white ho to black).
+Icons upload ke waqt admin ke browser mein **usi original logo** se banti hain: poora logo square mein fit hota hai, crop/stretch/recolour nahi hota.
+
+- **Poora logo, har shape mein:** square, wide (chaurra) ya tall (lamba) — PNG, JPG, WebP sab. Sidebar, login, CRM Logo settings, report aur client order page par logo ka box logo ki apni shape le leta hai (circle, white box ya crop nahi).
+- **iPhone / Android masks:** iPhone icon ke kone gol karta hai aur Android maskable icon ko circle mein kaat-ta hai. Icons is hisaab se banti hain ke logo ka koi hissa (kone bhi) na kate.
+- **Khaali jagah:** wide ya tall logo ke ird-gird ki jagah logo ke apne kinaron (edges) ke rang se bharti hai, white box nahi. Transparent logo favicon aur PWA 192/512 icon mein transparent hi rehta hai. iPhone icon transparent nahi ho sakta (iOS use black kar deta hai), is liye sirf transparent logo ke peeche iPhone/maskable icon mein saada white (logo khud white ho to black) lagta hai.
+- **Purane icons:** jo icons is update se pehle bane the (white box wale), deploy ke baad Admin ke CRM kholte hi khud dobara ban jate hain (`ICON_STYLE` in `brand.js`).
 
 Logo aur icons database mein save hote hain (Supabase/SQLite, table `brand_assets` + setting `macrm_logo`), is liye Render redeploy ke baad bhi rehte hain.
 
