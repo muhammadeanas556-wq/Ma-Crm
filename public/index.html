@@ -4,7 +4,8 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>MA CRM</title>
-<link id="favicon" rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233d7eff'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='800' font-size='12' fill='white'%3EMA%3C/text%3E%3C/svg%3E"/>
+<!-- Favicon, iPhone icon, PWA manifest + meta tags are added here by the server (brand.js) for the current logo -->
+<!--MACRM_BRAND_HEAD-->
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <style>
@@ -988,7 +989,7 @@ body {
   box-shadow: 0 0 0 7px rgba(59,130,246,.10);
   position: relative; overflow: hidden; cursor: default;
 }
-.login-logo-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.login-logo-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; padding: 13%; box-sizing: border-box; background: #fff; }
 .login-logo-mark-text {
   font-size: 28px; font-weight: 800; color: var(--white);
   font-family: var(--font); letter-spacing: -.03em;
@@ -1670,7 +1671,7 @@ body:not(.is-staff) .staff-only { display: none !important; }
   <div class="sb-logo" onclick="if(typeof role!=='undefined'&&role==='admin')document.getElementById('crm-logo-input').click()" title="CRM logo (Admin can change)" style="cursor:pointer;position:relative" onmouseenter="document.getElementById('sb-logo-cam').style.opacity='1'" onmouseleave="document.getElementById('sb-logo-cam').style.opacity='0'">
     <div class="sb-logo-mark" id="sb-logo-mark" style="position:relative;overflow:hidden;flex-shrink:0">
       <span id="sb-logo-text">MA</span>
-      <img id="sb-logo-img" src="" style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:7px"/>
+      <img id="sb-logo-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0;border-radius:7px"/>
     </div>
     <div>
       <div class="sb-logo-name" id="sb-logo-name">MA CRM</div>
@@ -2181,7 +2182,7 @@ body:not(.is-staff) .staff-only { display: none !important; }
                  onmouseenter="document.getElementById('report-logo-cam').style.opacity='1'"
                  onmouseleave="document.getElementById('report-logo-cam').style.opacity='0'">
               <span id="report-logo-text">MA</span>
-              <img id="report-logo-img" src="" style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:8px"/>
+              <img id="report-logo-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0;border-radius:8px"/>
               <div id="report-logo-cam" style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;transition:opacity .2s;border-radius:8px">📷</div>
             </div>
             <input type="file" id="report-logo-input" accept="image/*" style="display:none" onchange="handleReportLogoUpload(this)"/>
@@ -2264,7 +2265,7 @@ body:not(.is-staff) .staff-only { display: none !important; }
           <div class="card-head">
             <div class="card-head-left">
               <h3>🏢 CRM Logo</h3>
-              <p>Sidebar mein dikhne wala logo change karein</p>
+              <p>Poori website ka ek central logo — yahin se change karein</p>
             </div>
           </div>
           <div class="card-body" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
@@ -2275,18 +2276,20 @@ body:not(.is-staff) .staff-only { display: none !important; }
                  onmouseenter="document.getElementById('crm-logo-cam2').style.opacity='1'"
                  onmouseleave="document.getElementById('crm-logo-cam2').style.opacity='0'">
               <span id="crm-logo-preview-text">MA</span>
-              <img id="crm-logo-preview-img" src="" style="display:none;width:100%;height:100%;object-fit:cover;position:absolute;inset:0"/>
+              <img id="crm-logo-preview-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain;background:#fff;position:absolute;inset:0"/>
               <div id="crm-logo-cam2" style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;opacity:0;transition:opacity .2s;border-radius:8px">📷</div>
               <input type="file" id="crm-logo-input2" accept="image/*" style="display:none" onchange="handleCrmLogoUpload(this)"/>
             </div>
             <div style="flex:1;min-width:160px">
               <div style="font-size:13px;font-weight:600;color:var(--white);margin-bottom:6px">Apna logo upload karein</div>
-              <div style="font-size:11px;color:var(--muted);line-height:1.6">PNG, JPG ya square image best lagti hai.<br>Sidebar aur login page dono mein update ho jayega.</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.6">PNG, JPG ya WEBP — square aur kam az kam 512×512 best hai.<br>Sidebar, login, report, favicon, iPhone Home Screen aur PWA icon — sab isi ek logo se khud update hote hain.</div>
               <div style="display:flex;gap:8px;margin-top:12px">
                 <button class="btn btn-blue" style="font-size:10px;padding:8px 16px" onclick="document.getElementById('crm-logo-input2').click()">📷 Logo Change Karo</button>
                 <button class="btn btn-outline" style="font-size:10px;padding:8px 16px" onclick="removeCrmLogo()">✕ Remove</button>
               </div>
             </div>
+            <!-- Generated icons + iPhone note (filled by renderBrandStatus) -->
+            <div id="brand-status" style="flex-basis:100%;font-size:11px;color:var(--muted);line-height:1.6"></div>
           </div>
         </div>
 
@@ -2904,8 +2907,11 @@ async function loadAllFromServer() {
     }
     // Settings
     if (sd.success) {
-      if (sd.settings.macrm_logo) {
-        // Apply to all placements AND update localStorage cache
+      // Central logo (brand.js): versioned URL — also refreshes favicon / iPhone / PWA icon links
+      const bi = await syncBrand();
+      if (bi) {
+        applyCrmLogo(bi.hasLogo ? brandLogoUrl(bi.version) : null);
+      } else if (sd.settings.macrm_logo) {
         applyCrmLogo(sd.settings.macrm_logo);
       } else {
         // Server has no logo — clear cache so stale logo doesn't persist
@@ -3430,6 +3436,7 @@ function bootApp(userRole, userId) {
   // Re-apply logo to all placements now that DOM is fully visible
   const logoUrl = localStorage.getItem('macrm_logo') || null;
   applyCrmLogo(logoUrl);
+  maybeRepairBrandIcons();
   setupTableHeader();
   buildMonthDropdown('dash-month-select', dashSelMonth);
   buildYearDropdown('dash-year-select', dashSelYear);
@@ -3449,6 +3456,7 @@ function renderTeamPage() {
   // Re-apply current logo to all placements (uses cached value already in DOM / localStorage)
   const logoUrl = localStorage.getItem('macrm_logo') || null;
   applyCrmLogo(logoUrl);
+  syncBrand().then(info => { if (info) renderBrandStatus(info); });
   // Product manager
   renderProductManagerList();
   // Store name
@@ -5001,7 +5009,7 @@ function printReport() {
   // Logo — use saved CRM logo if available
   const logoUrl = localStorage.getItem('macrm_logo') || null;
   const logoHtml = logoUrl
-    ? `<img src="${logoUrl}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;border:1px solid #e5e7eb;flex-shrink:0"/>`
+    ? `<img src="${logoUrl}" style="width:48px;height:48px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid #e5e7eb;flex-shrink:0"/>`
     : `<div class="logo-mark">MA</div>`;
 
   // Stat cards HTML — colorful gradient matching screenshot
@@ -5228,6 +5236,153 @@ function handleReportLogoUpload(input) {
 // User profile pictures are a separate system and are never drawn here.
 
 // ─── CRM LOGO ──────────────────────────────────────────────
+// ONE central logo (server: brand.js). Uploading it here updates, with no code change:
+//   sidebar, login, team preview, report  +  favicon, iPhone "Add to Home Screen" icon,
+//   PWA / Android icons and manifest.json (all with a new ?v=<version> URL = no stale cache).
+// The icon sizes are drawn in this browser from the exact uploaded image (scaled to fit —
+// never cropped, stretched or recoloured) and saved on the server with the logo.
+const BRAND_ICON_SIZES = { 'favicon-32': 32, 'apple-touch-icon': 180, 'icon-192': 192, 'icon-512': 512, 'icon-maskable-512': 512 };
+let brandInfo = window.MACRM_BRAND || null;
+
+function brandLogoUrl(version) {
+  return location.origin + '/brand/logo?v=' + encodeURIComponent(version);
+}
+
+function loadBrandImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => (img.naturalWidth && img.naturalHeight ? resolve(img) : reject(new Error('empty image')));
+    img.onerror = () => reject(new Error('image load failed'));
+    img.src = src;
+  });
+}
+
+// Light logo on a transparent background would vanish on white → use the dark theme colour behind it.
+function brandBackgroundFor(img) {
+  try {
+    const n = 64, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    let transparent = 0, lum = 0, opaque = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 200) { transparent++; continue; }
+      opaque++; lum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    }
+    if (transparent > n * n * 0.05 && opaque && lum / opaque > 225) return '#000000';
+  } catch (e) { /* tainted / unsupported → default */ }
+  return '#ffffff';
+}
+
+// Draws the logo centred in a size×size square, keeping its proportions (contain).
+function drawBrandIcon(img, size, background, paddingRatio) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (background) { ctx.fillStyle = background; ctx.fillRect(0, 0, size, size); }
+  const box = size * (1 - 2 * (paddingRatio || 0));
+  const scale = Math.min(box / img.naturalWidth, box / img.naturalHeight);
+  const dw = Math.max(1, Math.round(img.naturalWidth * scale));
+  const dh = Math.max(1, Math.round(img.naturalHeight * scale));
+  // Halve step by step for big reductions (sharper small icons than one big jump)
+  let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+  while (sw / 2 >= dw && sh / 2 >= dh) {
+    const step = document.createElement('canvas');
+    step.width = Math.round(sw / 2); step.height = Math.round(sh / 2);
+    const sx = step.getContext('2d');
+    sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+    sx.drawImage(src, 0, 0, sw, sh, 0, 0, step.width, step.height);
+    src = step; sw = step.width; sh = step.height;
+  }
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, sw, sh, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
+  return canvas.toDataURL('image/png');
+}
+
+async function buildBrandIcons(src) {
+  const img = await loadBrandImage(src);
+  const bg = brandBackgroundFor(img);
+  return {
+    icons: {
+      'favicon-32':        drawBrandIcon(img, 32, null, 0),    // browser tab: transparent stays transparent
+      'apple-touch-icon':  drawBrandIcon(img, 180, bg, 0),     // iOS paints transparency black → solid background
+      'icon-192':          drawBrandIcon(img, 192, bg, 0),
+      'icon-512':          drawBrandIcon(img, 512, bg, 0),
+      'icon-maskable-512': drawBrandIcon(img, 512, bg, 0.1),   // Android adaptive icons crop the edges → safe margin
+    },
+    width: img.naturalWidth, height: img.naturalHeight,
+  };
+}
+
+// Point <head> favicon / Apple icon / manifest links at the current version.
+function updateBrandHead(info) {
+  if (!info || !info.urls) return;
+  const set = (id, rel, href, extra) => {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('link'); el.id = id; el.rel = rel;
+      Object.entries(extra || {}).forEach(([k, v]) => el.setAttribute(k, v));
+      document.head.appendChild(el);
+    }
+    if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+  };
+  set('favicon', 'icon', info.urls.favicon32, { type: 'image/png', sizes: '32x32' });
+  set('favicon-ico', 'icon', info.urls.favicon, { sizes: 'any' });
+  set('apple-touch-icon', 'apple-touch-icon', info.urls.appleTouchIcon, { sizes: '180x180' });
+  set('app-manifest', 'manifest', info.urls.manifest);
+}
+
+async function syncBrand() {
+  let info;
+  try { info = await apiFetch('/api/brand'); } catch (e) { return null; }
+  if (!info || !info.success) return null;
+  brandInfo = info;
+  updateBrandHead(info);
+  return info;
+}
+
+// A logo saved by the older CRM has no icon sizes yet → the admin's browser makes them once.
+let brandRepairDone = false;
+async function maybeRepairBrandIcons() {
+  if (brandRepairDone || role !== 'admin') return;
+  brandRepairDone = true;
+  const info = await syncBrand();
+  if (!info || !info.hasLogo || info.iconsFresh) return;
+  try {
+    const built = await buildBrandIcons(info.urls.logo);
+    const res = await apiFetch('/api/brand/icons', { method: 'POST', body: JSON.stringify({ version: info.version, icons: built.icons }) });
+    if (res && res.success) { brandInfo = res; updateBrandHead(res); renderBrandStatus(res); }
+  } catch (e) { console.warn('[brand] icons repair failed', e); }
+}
+
+function renderBrandStatus(info) {
+  const box = document.getElementById('brand-status');
+  if (!box || !info || !info.urls) return;
+  const u = info.urls;
+  const tile = (src, px, label) => `<a href="${src}" target="_blank" rel="noopener" title="${label}" style="display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--muted)">
+      <img src="${src}" alt="${label}" style="width:${px}px;height:${px}px;border-radius:${Math.round(px * 0.22)}px;border:1px solid var(--border2);background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px"/>
+      <span style="font-family:var(--mono);font-size:9px">${label}</span></a>`;
+  box.innerHTML = `
+    <div style="border-top:1px solid var(--border2);padding-top:12px;margin-top:4px">
+      <div style="font-weight:600;color:var(--white);margin-bottom:8px">Auto-generated icons ${info.iconsFresh ? '✅' : '⏳ ban rahe hain…'} <span style="font-family:var(--mono);font-weight:400;color:var(--muted)">v${info.version}</span></div>
+      <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
+        ${tile(u.favicon32, 32, 'favicon 32')}
+        ${tile(u.appleTouchIcon, 60, 'iPhone 180')}
+        ${tile(u.icon192, 64, 'PWA 192')}
+        ${tile(u.icon512, 72, 'PWA 512')}
+        <a href="${u.manifest}" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:10px;color:var(--accent)">manifest.json ↗</a>
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25)">
+        <b style="color:var(--white)">📱 iPhone Home Screen icon</b><br>
+        Logo badalte hi browser tab ka favicon, PWA icon aur <b>nayi</b> "Add to Home Screen" mein naya logo aata hai.
+        Lekin jo icon <b>pehle se</b> iPhone Home Screen par laga hua hai, use iOS khud update nahi karta (ye Apple ki limitation hai).
+        Us ke liye: icon par long-press → <b>Remove Bookmark / Delete</b> → Safari mein CRM kholein → <b>Share</b> (⬆️) → <b>Add to Home Screen</b>.
+        Agar phir bhi purana icon aaye to Safari ki saari tabs band karke dobara try karein.
+      </div>
+    </div>`;
+}
+
 function handleCrmLogoUpload(input) {
   const file = input.files[0];
   input.value = '';
@@ -5238,33 +5393,50 @@ function handleCrmLogoUpload(input) {
   const reader = new FileReader();
   reader.onload = async function(e) {
     const dataUrl = e.target.result;
+    let built;
+    try { built = await buildBrandIcons(dataUrl); }
+    catch (err) { toast('Logo image parh nahi saka — doosri file try karein', false); return; }
     const previous = localStorage.getItem('macrm_logo') || null;
     applyCrmLogo(dataUrl);                       // preview while saving
-    toast('Logo save ho raha hai…');
-    const res = await saveSettingOnServer('macrm_logo', dataUrl);
+    toast('Logo aur icons save ho rahe hain…');
+    let res;
+    try {
+      res = await apiFetch('/api/brand/logo', { method: 'POST', body: JSON.stringify({ logo: dataUrl, icons: built.icons }) });
+    } catch (err) { res = { success: false, message: 'Server se connect nahi hua' }; }
     if (!res || !res.success) {
       applyCrmLogo(previous);                    // roll back — do not pretend it was saved
       toast('❌ Logo save NAHI hua: ' + ((res && res.message) || 'server error'), false);
       return;
     }
-    toast('✓ CRM logo server par save ho gaya!');
+    brandInfo = res;
+    updateBrandHead(res);
+    applyCrmLogo(brandLogoUrl(res.version));
+    renderBrandStatus(res);
+    const small = Math.min(built.width, built.height) < 512;
+    toast(small
+      ? '✓ Logo save ho gaya. Tip: 512×512 ya bari image se iPhone/PWA icon zyada sharp banega'
+      : '✓ Logo save ho gaya — favicon, iPhone aur PWA icons bhi update ho gaye');
   };
   reader.onerror = () => toast('Logo file parh nahi saka', false);
   reader.readAsDataURL(file);
 }
 async function removeCrmLogo() {
-  const res = await saveSettingOnServer('macrm_logo', '');
+  let res;
+  try { res = await apiFetch('/api/brand/logo', { method: 'POST', body: JSON.stringify({ logo: null }) }); }
+  catch (e) { res = { success: false, message: 'Server se connect nahi hua' }; }
   if (!res || !res.success) { toast('❌ Logo remove nahi hua: ' + ((res && res.message) || 'server error'), false); return; }
+  brandInfo = res;
+  updateBrandHead(res);
   applyCrmLogo(null);
-  toast('Logo remove ho gaya');
+  renderBrandStatus(res);
+  toast('Logo remove ho gaya — default MA icon wapas aa gaya');
 }
 function applyCrmLogo(dataUrl) {
   // Cache in localStorage for instant display on next load (before server responds)
-  if (dataUrl) {
-    localStorage.setItem('macrm_logo', dataUrl);
-  } else {
-    localStorage.removeItem('macrm_logo');
-  }
+  try {
+    if (dataUrl) localStorage.setItem('macrm_logo', dataUrl);
+    else localStorage.removeItem('macrm_logo');
+  } catch (e) { /* storage full / private mode */ }
 
   // ── 1. Sidebar logo mark ────────────────────────────────
   const sbText = document.getElementById('sb-logo-text');
@@ -5281,42 +5453,36 @@ function applyCrmLogo(dataUrl) {
   const rptText = document.getElementById('report-logo-text');
   const rptImg  = document.getElementById('report-logo-img');
 
-  // ── 5. Favicon ──────────────────────────────────────────
-  const favicon = document.getElementById('favicon');
+  // (favicon / iPhone / PWA icons: updateBrandHead() — they come from the server's versioned files)
 
   if (dataUrl) {
-    // Sidebar
     if (sbText) sbText.style.display = 'none';
     if (sbImg)  { sbImg.src = dataUrl; sbImg.style.display = 'block'; }
-    // Team preview
     if (prvText) prvText.style.display = 'none';
     if (prvImg)  { prvImg.src = dataUrl; prvImg.style.display = 'block'; }
-    // Login ring
-    if (loginRing) loginRing.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;border-radius:50%;object-fit:cover"/><span class="cam-badge">📷</span>`;
-    // Report logo
+    if (loginRing) {
+      loginRing.innerHTML = `<img alt="Logo"/><span class="cam-badge">📷</span>`;
+      loginRing.querySelector('img').src = dataUrl;
+    }
     if (rptText) rptText.style.display = 'none';
     if (rptImg)  { rptImg.src = dataUrl; rptImg.style.display = 'block'; }
-    // Favicon
-    if (favicon) favicon.href = dataUrl;
   } else {
-    // Sidebar
     if (sbText) sbText.style.display = '';
     if (sbImg)  { sbImg.src = ''; sbImg.style.display = 'none'; }
-    // Team preview
     if (prvText) prvText.style.display = '';
     if (prvImg)  { prvImg.src = ''; prvImg.style.display = 'none'; }
-    // Login ring
     if (loginRing) loginRing.innerHTML = `<span class="login-logo-mark-text">MA</span><span class="cam-badge">📷</span>`;
-    // Report logo
     if (rptText) rptText.style.display = '';
     if (rptImg)  { rptImg.src = ''; rptImg.style.display = 'none'; }
-    // Favicon reset
-    if (favicon) favicon.href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d7eff'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='800' font-size='14' fill='white'%3EMA%3C/text%3E%3C/svg%3E";
   }
 }
 
-// ── Apply cached logo INSTANTLY on page load (before server responds) ──
+// ── Apply the logo INSTANTLY on page load (before login / server data) ──
+// The server writes the current logo version into the page (window.MACRM_BRAND),
+// so even the login screen shows the right logo on a new phone.
 (function initCrmLogo() {
+  const b = window.MACRM_BRAND;
+  if (b) { applyCrmLogo(b.hasLogo ? brandLogoUrl(b.version) : null); return; }
   const cached = localStorage.getItem('macrm_logo');
   if (cached) applyCrmLogo(cached);
 })();
