@@ -147,19 +147,24 @@ const STATIC_CACHE = { maxAge: '1d', etag: true };
 app.get('/lib/phone.js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, 'phone.js')));
 
 // ── REPORT PAGE (must be BEFORE static middleware) ───────────
-app.get('/report', (req, res) => {
+app.get('/report', (req, res, next) => {
   const reportPath = path.join(__dirname, 'public', 'report.html');
   if (fs.existsSync(reportPath)) {
-    res.sendFile(reportPath);
+    brand.htmlHandler(reportPath)(req, res, next);   // page + current logo / favicon tags
   } else {
     res.status(404).json({ error: 'report.html nahi mila. public/ folder mein rakho.' });
   }
 });
 
+// CRM page with the current logo's favicon / Apple icon / manifest tags already in <head>
+// (brand.js). Must be BEFORE express.static, which would otherwise send the raw file.
+app.get(['/', '/index.html'], (req, res, next) => brand.htmlHandler(path.join(__dirname, 'public', 'index.html'))(req, res, next));
+
 // HTML pages must ALWAYS be revalidated: with the 1-day cache a browser kept showing the OLD CRM page
 // after a deploy. (ETag still makes an unchanged page cost almost nothing.) Other static files keep the cache.
 app.use(express.static(path.join(__dirname, 'public'), {
   ...STATIC_CACHE,
+  index: false,   // "/" is rendered above with the brand tags
   setHeaders: (res, file) => { if (/\.html?$/i.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
 }));
 
@@ -170,6 +175,8 @@ const { dbRun, dbGet, dbAll, t: T } = DB;
 console.log('✅ Database engine →', DB.label);
 
 const auth = require('./auth')({ dbRun, dbGet });
+// Central CRM logo → favicon, Apple touch icon, PWA icons, manifest (see brand.js)
+const brand = require('./brand')({ dbRun, dbGet, dbAll });
 // Public access is protected with cookie sessions; turn on private networking explicitly if desired.
 if (process.env.CRM_PRIVATE_NETWORK === '1') app.use(auth.network);
 app.use(auth.gate);
@@ -353,6 +360,7 @@ async function initDB() {
     console.log('✅ Initial admin account created securely');
   }
   await auth.init();
+  await brand.init();
   try { const n = await DB.secure(); if (DB.engine === 'postgres') console.log(`🔒 Row Level Security ON for ${n} tables`); }
   catch (e) { console.warn('⚠ RLS enable nahi hua:', e.message); }
   console.log('✅ Database tables ready');
@@ -797,6 +805,7 @@ app.post('/api/settings/set', async (req, res) => {
     const { key, value } = req.body;
     if (!key) return res.json({ success: false, message: 'key required hai' });
     await dbRun(`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, [key, value||'']);
+    if (key === brand.LOGO_KEY) brand.invalidate();   // icons follow the logo automatically
     res.json({ success: true });
   } catch (e) {
     res.json({ success: false, message: e.message });
@@ -1661,6 +1670,9 @@ app.post('/api/backup', async (req, res) => {
   } catch (e) { res.json({ success: false, message: e.message }); }
 });
 
+// ── CRM LOGO / ICONS / MANIFEST (brand.js) ──────────────────
+brand.register(app, { requireAdmin });
+
 // ── HEALTH CHECK ────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'MA CRM Server chal raha hai ✅', version: '1.5' });
@@ -1674,11 +1686,10 @@ app.use((err, req, res, next) => {
 });
 
 // ── CATCH ALL → index.html ──────────────────────────────────
-app.get('*', (req, res) => {
+app.get('*', (req, res, next) => {
   const indexPath = path.join(__dirname, 'public', 'index.html');
   if (fs.existsSync(indexPath)) {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(indexPath);
+    brand.htmlHandler(indexPath)(req, res, next);
   } else {
     res.json({ error: 'index.html nahi mila. public/ folder mein rakho.' });
   }

@@ -11,7 +11,7 @@ const MAX_MS  = (Number(process.env.SESSION_MAX_DAYS)  || 30) * 864e5;   // hard
 const PUBLIC_API = new Set(['/api/login', '/api/health']);
 // Owner (role 'admin') only
 // (/api/users/update is NOT here: every user may update their OWN profile photo — the route checks it.)
-const OWNER_ONLY = [/^\/api\/settings\/set/, /^\/api\/staff(\/|$)/, /^\/api\/staff-orders(\/|$)/, /^\/api\/whatsapp\/session\/logout/, /^\/api\/backup/, /^\/api\/change-password/, /^\/api\/report(\/|$)/];
+const OWNER_ONLY = [/^\/api\/settings\/set/, /^\/api\/staff(\/|$)/, /^\/api\/staff-orders(\/|$)/, /^\/api\/whatsapp\/session\/logout/, /^\/api\/backup/, /^\/api\/change-password/, /^\/api\/report(\/|$)/, /^\/api\/brand\/(logo|icons)/];
 // Owner only for one HTTP method (DELETE an order). GET /api/orders/:id is open to staff but ownership-checked in server.js.
 const OWNER_ONLY_METHOD = [['DELETE', /^\/api\/orders\/\d+$/]];
 const KNOWN_ROLES = new Set(['admin', 'staff']);
