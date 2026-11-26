@@ -15,7 +15,11 @@
 //    /manifest.json (= /manifest.webmanifest)
 //    /brand/logo                the original uploaded logo
 //
-//  Cache busting: every logo gets a version = 12 hex chars of SHA-256(logo + ICON_STYLE).
+//  Crop / position: the admin can zoom and move the logo separately for each shape
+//  (dashboard rounded square, login circle, iPhone rounded-square icon). Those settings are
+//  stored in settings key "macrm_logo_crop" (JSON); the original upload is never changed.
+//
+//  Cache busting: every logo gets a version = 12 hex chars of SHA-256(logo + ICON_STYLE + crop).
 //  HTML pages are rendered with "?v=<version>" on every icon / manifest URL.
 //    URL with the CURRENT version → cached for a year (immutable; a new logo = a new URL)
 //    URL without / with an OLD version → always revalidated (no-cache + ETag)
@@ -25,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 
 const LOGO_KEY = 'macrm_logo';
+const CROP_KEY = 'macrm_logo_crop';
 // name → pixel size. Every one is a square PNG.
 const ICONS = {
   'favicon-32': 32,
@@ -44,8 +49,29 @@ const REVALIDATE = 'public, no-cache';
 const sha = buf => crypto.createHash('sha256').update(buf).digest('hex');
 // Bump when the way icons are drawn changes: every logo gets a new version, so the old
 // icons stop matching, the admin's browser redraws them once, and all ?v= URLs change.
-const ICON_STYLE = '2';   // 2 = whole logo, fitted inside the iOS / Android masks, no white boxes
-const logoVersion = raw => sha(raw + '\n' + ICON_STYLE).slice(0, 12);
+const ICON_STYLE = '4';   // 4 = whole image fitted inside the icon by default, admin's zoom / position (crop) on top
+const logoVersion = (raw, cropJson) => sha(raw + '\n' + ICON_STYLE + '\n' + (cropJson || '')).slice(0, 12);
+
+// Crop settings → clean object (or null). Each shape: z = zoom (1 = fills the shape),
+// x / y = shift of the image centre, as a fraction of the shape's width.
+const CROP_SHAPES = ['dash', 'login', 'ios'];
+function cleanCrop(c) {
+  if (!c || typeof c !== 'object') return null;
+  const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 1000) / 1000)) : d; };
+  const out = {};
+  for (const k of CROP_SHAPES) {
+    const p = c[k] || {};
+    out[k] = { z: num(p.z, 0.1, 5, 1), x: num(p.x, -1.5, 1.5, 0), y: num(p.y, -1.5, 1.5, 0) };
+  }
+  const bg = String(c.bg || '');
+  // '#rrggbb', 'transparent' or 'auto' (= the image's own edge colours)
+  out.bg = /^#[0-9a-f]{6}$/i.test(bg) ? bg.toLowerCase() : (bg === 'transparent' || bg === 'auto' ? bg : 'auto');
+  return out;
+}
+function parseCrop(json) {
+  if (!json) return null;
+  try { return cleanCrop(JSON.parse(json)); } catch (e) { return null; }
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // "data:image/png;base64,...." → { mime, buf } | null
@@ -113,14 +139,17 @@ module.exports = function createBrand({
     const kind = parsed && sniff(parsed.buf);
     if (!kind) {
       if (raw) console.warn('[brand] saved logo is not a PNG/JPG/WEBP data URL — using the default icons');
-      return { hasLogo: false, version: defaultVersion, logo: null, icons: { ...defaults }, iconsFresh: true };
+      return { hasLogo: false, version: defaultVersion, crop: null, logo: null, icons: { ...defaults }, iconsFresh: true };
     }
-    const version = logoVersion(raw);
+    const cropRow = await dbGet(`SELECT value FROM settings WHERE key = ?`, [CROP_KEY]);
+    const crop = parseCrop(cropRow && cropRow.value);
+    const cropJson = crop ? JSON.stringify(crop) : '';
+    const version = logoVersion(raw, cropJson);
     const rows = await dbAll(`SELECT name, version, data FROM brand_assets`);
     const icons = {};
     for (const r of rows) if (r.version === version && ICONS[r.name]) icons[r.name] = Buffer.from(r.data, 'base64');
     const iconsFresh = ICON_NAMES.every(n => icons[n]);
-    return { hasLogo: true, version, logo: { buf: parsed.buf, mime: LOGO_MIMES[kind] }, icons, iconsFresh };
+    return { hasLogo: true, version, raw, crop, logo: { buf: parsed.buf, mime: LOGO_MIMES[kind] }, icons, iconsFresh };
   }
 
   async function load(force) {
@@ -196,7 +225,7 @@ module.exports = function createBrand({
       `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
       `<meta name="apple-mobile-web-app-title" content="${esc(appName)}"/>`,
       `<meta name="apple-mobile-web-app-status-bar-style" content="black"/>`,
-      `<script>window.MACRM_BRAND=${JSON.stringify({ version: s.version, hasLogo: s.hasLogo, iconsFresh: s.iconsFresh }).replace(/</g, '\\u003c')};</script>`,
+      `<script>window.MACRM_BRAND=${JSON.stringify({ version: s.version, hasLogo: s.hasLogo, iconsFresh: s.iconsFresh, crop: s.crop || null }).replace(/</g, '\\u003c')};</script>`,
     ].join('\n');
   }
 
@@ -254,11 +283,17 @@ module.exports = function createBrand({
     }
   }
 
+  async function saveCrop(cropJson) {
+    if (!cropJson) return dbRun(`DELETE FROM settings WHERE key = ?`, [CROP_KEY]);
+    await dbRun(`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, [CROP_KEY, cropJson]);
+  }
+
   const info = s => ({
     success: true,
     version: s.version,
     hasLogo: s.hasLogo,
     iconsFresh: s.iconsFresh,
+    crop: s.crop || null,
     urls: {
       logo: s.hasLogo ? `/brand/logo${q(s)}` : null,
       favicon: `/favicon.ico${q(s)}`,
@@ -302,6 +337,7 @@ module.exports = function createBrand({
       const body = req.body || {};
       if (body.logo === null || body.logo === '') {
         await dbRun(`DELETE FROM settings WHERE key = ?`, [LOGO_KEY]);
+        await dbRun(`DELETE FROM settings WHERE key = ?`, [CROP_KEY]);
         await dbRun(`DELETE FROM brand_assets`);
         return res.json(info(await load(true)));
       }
@@ -311,10 +347,30 @@ module.exports = function createBrand({
       if (p.buf.length > MAX_LOGO_BYTES) return res.status(400).json({ success: false, message: 'Logo 2MB se choti honi chahiye' });
       const c = checkIcons(body.icons);
       if (c.error) return res.status(400).json({ success: false, message: 'Icons theek nahi bane: ' + c.error });
-      const version = logoVersion(raw);
-      // Icons first, then the logo: if the second write fails, nothing points at half-saved data.
+      const crop = cleanCrop(body.crop);
+      const cropJson = crop ? JSON.stringify(crop) : '';
+      const version = logoVersion(raw, cropJson);
+      // Icons first, then crop + logo: if a later write fails, nothing points at half-saved data.
       await saveIcons(version, c.icons);
+      await saveCrop(cropJson);
       await dbRun(`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, [LOGO_KEY, raw]);
+      res.json(info(await load(true)));
+    }));
+
+    // Admin: change only the zoom / position (crop) of the current logo, with the icons
+    // redrawn for it. The uploaded original stays exactly as it is.
+    app.post('/api/brand/logo/crop', requireAdmin, wrap(async (req, res) => {
+      const s = await load(true);
+      const body = req.body || {};
+      if (!s.hasLogo) return res.status(409).json({ success: false, message: 'Koi logo saved nahi hai' });
+      if (body.version !== s.version) return res.status(409).json({ success: false, message: 'Logo badal chuka hai — page refresh karein', version: s.version });
+      const crop = cleanCrop(body.crop);
+      if (!crop) return res.status(400).json({ success: false, message: 'Crop settings theek nahi hain' });
+      const c = checkIcons(body.icons);
+      if (c.error) return res.status(400).json({ success: false, message: 'Icons theek nahi bane: ' + c.error });
+      const cropJson = JSON.stringify(crop);
+      await saveIcons(logoVersion(s.raw, cropJson), c.icons);
+      await saveCrop(cropJson);
       res.json(info(await load(true)));
     }));
 
@@ -335,4 +391,4 @@ module.exports = function createBrand({
 };
 
 module.exports.ICONS = ICONS;
-module.exports._internals = { parseDataUrl, sniff, pngSize, buildIco };
+module.exports._internals = { parseDataUrl, sniff, pngSize, buildIco, cleanCrop };

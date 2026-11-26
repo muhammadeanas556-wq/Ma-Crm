@@ -125,19 +125,19 @@ body {
 }
 
 /* ── Uploaded CRM logo ─────────────────────────────────────
-   The WHOLE image, in its own proportions: never cropped, stretched, put in a circle
-   or on a white box. Its box takes the logo's shape (wide logo = wide box), so a square,
-   wide or tall PNG / JPG / WebP always shows completely. Transparent stays transparent. */
+   The logo containers keep their ORIGINAL shape and size (sidebar = rounded square,
+   login = circle, report / settings preview = rounded square). Only the image inside
+   moves: it fills the shape (like object-fit: cover) and is then zoomed / shifted by the
+   admin's crop settings (left / top / width / height set by placeBrandImg()).
+   overflow: hidden on the container keeps it inside the shape. */
 .brand-logo-img {
-  display: block; width: auto; height: 100%; max-width: 100%;
-  object-fit: contain; object-position: center;
-  background: transparent; border: 0; border-radius: 0; padding: 0;
+  position: absolute; display: block; left: 0; top: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; object-fit: cover; object-position: center;
+  border: 0; border-radius: 0; padding: 0; margin: 0;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
 }
-.has-logo { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
-.sb-logo-mark.has-logo { width: auto; min-width: 40px; max-width: 112px; }
-.cv-logo-mark.has-logo { width: auto; min-width: 34px; max-width: 112px; }
-.logo-box.has-logo { width: auto !important; min-width: 64px; max-width: 180px; border-color: transparent !important; }
-.logo-box.has-logo > span { display: none; }
+.has-logo { background: var(--logo-bg, transparent) !important; overflow: hidden; }
+.cv-logo-mark.has-logo { position: relative; }
 
 .sb-nav {
   flex: 1; padding: 14px 14px;
@@ -793,6 +793,40 @@ body {
 .modal h3  { font-size: 16px; font-weight: 800; color: var(--white); margin-bottom: 20px; letter-spacing: -.02em; }
 .modal p   { font-size: 13px; color: var(--muted); margin-bottom: 20px; line-height: 1.65; }
 
+/* Logo adjust / crop editor */
+.lc-modal { max-width: 760px; max-height: 92vh; overflow-y: auto; }
+.lc-modal p { margin-bottom: 16px; font-size: 12px; }
+.lc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.lc-card { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lc-title { font-size: 12px; font-weight: 700; color: var(--white); text-align: center; }
+.lc-title span { display: block; font-size: 10px; font-weight: 400; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+.lc-frame { position: relative; overflow: hidden; width: 150px; height: 150px; cursor: grab; touch-action: none; flex-shrink: 0; background: var(--logo-bg, #fff); }
+.lc-frame.lc-transparent { background: repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px; }
+.lc-frame:active { cursor: grabbing; }
+.lc-dash  { border-radius: 30px; }                    /* same ratio as the 40px sidebar mark (8px / 40px) */
+.lc-login { border-radius: 50%; border: 5px solid var(--accent); box-shadow: 0 0 0 13px rgba(59,130,246,.10); }   /* login ring ×1.79 (3px border, 7px glow) */
+.lc-ios   { border-radius: 22.4%; }                   /* iOS Home Screen icon corner */
+.lc-zoom { display: flex; align-items: center; gap: 6px; width: 100%; }
+.lc-zoom input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.lc-zoom button, .lc-pad button, .lc-actions button, .lc-bg button {
+  background: var(--bg2); border: 1px solid var(--border2); color: var(--text);
+  border-radius: 6px; font-size: 12px; padding: 4px 9px; cursor: pointer; font-family: var(--font);
+}
+.lc-zoom button:hover, .lc-pad button:hover, .lc-actions button:hover, .lc-bg button:hover { border-color: var(--accent); }
+.lc-pad { display: flex; gap: 6px; }
+.lc-actions { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.lc-actions button { font-size: 10px; padding: 4px 7px; }
+.lc-bg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+.lc-bg button { display: inline-flex; align-items: center; gap: 5px; }
+.lc-bg button.sel { border-color: var(--accent); background: var(--accent-dim); color: var(--white); }
+.lc-bg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border2); }
+.lc-bg .lc-checker { background: repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/6px 6px; }
+.lc-bg input[type=color] { width: 32px; height: 26px; border: 1px solid var(--border2); border-radius: 6px; background: none; padding: 0; cursor: pointer; }
+@media (max-width: 640px) {
+  .lc-modal { padding: 20px 16px; }
+  .lc-grid { grid-template-columns: 1fr; }
+}
+
 .status-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
 .sopt {
   display: flex; align-items: center; gap: 10px; padding: 11px 14px;
@@ -1004,7 +1038,6 @@ body {
   box-shadow: 0 0 0 7px rgba(59,130,246,.10);
   position: relative; overflow: hidden; cursor: default;
 }
-.login-logo-ring.has-logo { width: auto; height: 84px; max-width: 240px; border: 0; overflow: visible; }
 .login-logo-mark-text {
   font-size: 28px; font-weight: 800; color: var(--white);
   font-family: var(--font); letter-spacing: -.03em;
@@ -1070,7 +1103,6 @@ body {
   .login-screen { align-items: flex-start; }
   .login-box { padding: 36px 22px 26px; border-radius: 18px; margin: auto 0; }
   .login-logo-ring { width: 76px; height: 76px; }
-  .login-logo-ring.has-logo { width: auto; height: 76px; max-width: 200px; }
   .login-logo-mark-text { font-size: 25px; }
   .login-title { font-size: 26px; }
 }
@@ -1078,7 +1110,6 @@ body {
   .login-screen { align-items: flex-start; }
   .login-box { margin: 0 auto; padding-top: 22px; }
   .login-logo-ring { width: 56px; height: 56px; margin-bottom: 10px; }
-  .login-logo-ring.has-logo { width: auto; height: 56px; }
   .login-sub { margin-bottom: 14px; }
 }
 #loginPhotoPicker { display: none; }
@@ -2299,9 +2330,10 @@ body:not(.is-staff) .staff-only { display: none !important; }
             </div>
             <div style="flex:1;min-width:160px">
               <div style="font-size:13px;font-weight:600;color:var(--white);margin-bottom:6px">Apna logo upload karein</div>
-              <div style="font-size:11px;color:var(--muted);line-height:1.6">PNG, JPG ya WEBP — square aur kam az kam 512×512 best hai.<br>Sidebar, login, report, favicon, iPhone Home Screen aur PWA icon — sab isi ek logo se khud update hote hain.</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.6">PNG, JPG ya WEBP — square aur kam az kam 512×512 best hai.<br>Sidebar, login, report, favicon, iPhone Home Screen aur PWA icon — sab isi ek logo se khud update hote hain.<br>Upload ke baad har shape (sidebar square, login circle, iPhone icon) ke liye zoom / position set kar sakte hain — original file nahi badalti.</div>
               <div style="display:flex;gap:8px;margin-top:12px">
                 <button class="btn btn-blue" style="font-size:10px;padding:8px 16px" onclick="document.getElementById('crm-logo-input2').click()">📷 Logo Change Karo</button>
+                <button class="btn btn-outline" style="font-size:10px;padding:8px 16px" onclick="openLogoCropEditor({mode:'adjust'})">✂️ Adjust / Crop</button>
                 <button class="btn btn-outline" style="font-size:10px;padding:8px 16px" onclick="removeCrmLogo()">✕ Remove</button>
               </div>
             </div>
@@ -2493,6 +2525,27 @@ body:not(.is-staff) .staff-only { display: none !important; }
 </div><!-- #adminApp -->
 
 <!-- ADD STAFF MODAL -->
+<!-- Logo adjust / crop (CRM Logo settings) -->
+<div class="overlay admin-only" id="logoCropModal">
+  <div class="modal lc-modal">
+    <h3>✂️ Logo Adjust / Crop</h3>
+    <p>Har shape ke andar image ko <b>drag</b> karke move karein, <b>slider / scroll / pinch</b> se zoom karein. Shapes wahi rahengi — sirf andar ki image adjust hogi. Original uploaded file nahi badalti.</p>
+    <div class="lc-grid" id="logo-crop-grid"></div>
+    <div class="lc-bg" id="logo-crop-bg">
+      <span>Khaali jagah ka rang:</span>
+      <button type="button" data-bg="auto" onclick="logoCropSetBg('auto')" title="Image ke apne kinaron ka rang">Auto</button>
+      <button type="button" data-bg="#ffffff" onclick="logoCropSetBg('#ffffff')"><i style="background:#fff"></i>White</button>
+      <button type="button" data-bg="#000000" onclick="logoCropSetBg('#000000')"><i style="background:#000"></i>Black</button>
+      <button type="button" data-bg="transparent" onclick="logoCropSetBg('transparent')" title="iPhone icon par phir bhi solid rang lagega (iOS transparency support nahi karta)"><i class="lc-checker"></i>Transparent</button>
+      <input type="color" id="logo-crop-bg-color" value="#ffffff" oninput="logoCropSetBg(this.value)" title="Apna rang"/>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
+      <button class="btn btn-outline" onclick="closeLogoCropEditor()">Cancel</button>
+      <button class="btn btn-blue" id="logo-crop-save" onclick="saveLogoCrop()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay admin-only" id="addStaffModal">
   <div class="modal modal-lg">
     <h3>➕ Add Staff Member</h3>
@@ -5025,9 +5078,17 @@ function printReport() {
 
   // Logo — use saved CRM logo if available
   const logoUrl = localStorage.getItem('macrm_logo') || null;
-  const logoHtml = logoUrl
-    ? `<img src="${logoUrl}" alt="Logo" style="height:48px;width:auto;max-width:180px;object-fit:contain;object-position:center;flex-shrink:0"/>`
-    : `<div class="logo-mark">MA</div>`;
+  const logoHtml = logoUrl ? (() => {
+    const crop = brandCrop || (brandCropDefault && brandCropDefault.src === logoUrl ? brandCropDefault.crop : null);
+    const d = brandImgDims[logoUrl];
+    const bg = brandBgCss(crop && crop.bg ? crop.bg : 'transparent', null, logoUrl);
+    let pos = 'left:0;top:0;width:100%;height:100%;object-fit:contain';
+    if (d) {
+      const b = logoCropBox(d.w, d.h, crop && crop.dash);
+      pos = `left:${b.left * 100}%;top:${b.top * 100}%;width:${b.w * 100}%;height:${b.h * 100}%;object-fit:fill`;
+    }
+    return `<div style="width:48px;height:48px;border-radius:10px;overflow:hidden;position:relative;flex-shrink:0;background:${bg};border:1px solid #e5e7eb"><img src="${logoUrl}" alt="Logo" style="position:absolute;max-width:none;${pos}"/></div>`;
+  })() : `<div class="logo-mark">MA</div>`;
 
   // Stat cards HTML — colorful gradient matching screenshot
   const statsHtml = `
@@ -5242,7 +5303,11 @@ function handleReportLogoUpload(input) {
     const txt = document.getElementById('report-logo-text');
     const img = document.getElementById('report-logo-img');
     if (txt) txt.style.display = 'none';
-    if (img) { img.src = dataUrl; img.style.display = 'block'; }
+    if (img) {
+      img.src = dataUrl; img.style.display = 'block';
+      const fit = () => placeBrandImg(img, { z: logoFitZoom(img.naturalWidth, img.naturalHeight, 'dash'), x: 0, y: 0 }, 'auto');
+      img.onload = fit; if (img.complete && img.naturalWidth) fit();
+    }
     toast('✓ Report logo server par save ho gaya!');
   };
   reader.readAsDataURL(file);
@@ -5256,8 +5321,9 @@ function handleReportLogoUpload(input) {
 // ONE central logo (server: brand.js). Uploading it here updates, with no code change:
 //   sidebar, login, team preview, report  +  favicon, iPhone "Add to Home Screen" icon,
 //   PWA / Android icons and manifest.json (all with a new ?v=<version> URL = no stale cache).
-// The icon sizes are drawn in this browser from the exact uploaded image (scaled to fit —
-// never cropped, stretched or recoloured) and saved on the server with the logo.
+// The icon sizes are drawn in this browser from the uploaded image + the admin's crop
+// (zoom / position per shape) and saved on the server with the logo. The original upload
+// itself is never changed.
 const BRAND_ICON_SIZES = { 'favicon-32': 32, 'apple-touch-icon': 180, 'icon-192': 192, 'icon-512': 512, 'icon-maskable-512': 512 };
 let brandInfo = window.MACRM_BRAND || null;
 
@@ -5320,51 +5386,140 @@ function brandEdgeColors(img) {
   } catch (e) { return null; }   // unreadable image → caller falls back to a solid colour
 }
 
-// Biggest scale (0–1, relative to the icon side) at which the WHOLE logo stays visible:
-//   'rounded' = iPhone Home Screen / launcher rounded square (corner radius ≈ 23%)
-//   'circle'  = Android maskable safe zone (circle, 80% of the side)
-//   'none'    = plain square (favicon)
-function brandFitScale(w, h, mask) {
-  const m = Math.max(w, h), nw = w / m, nh = h / m;
-  const fits = k => {
-    const a = k * nw / 2, b = k * nh / 2;           // half width / height, icon side = 1
-    if (mask === 'circle') return a * a + b * b <= 0.4 * 0.4;
-    if (mask === 'rounded') {
-      const r = 0.23, cx = 0.5 - a, cy = 0.5 - b;   // gap between logo corner and icon edge
-      return cx >= r || cy >= r || (r - cx) * (r - cx) + (r - cy) * (r - cy) <= r * r;
-    }
-    return true;
-  };
-  if (fits(1)) return mask === 'none' ? 1 : 0.97;  // small breathing space inside masks
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-  return lo * 0.97;
+// ── Logo crop (zoom / position per shape) ──────────────────
+// One crop setting per shape; the uploaded original is never changed:
+//   dash  = sidebar / settings preview / report / client view  (rounded square)
+//   login = Sign-in page                                       (circle)
+//   ios   = iPhone Home Screen + PWA icons                     (rounded square)
+// z = zoom (1 = image just fills the shape, like object-fit: cover; smaller = zoomed out),
+// x / y = shift of the image centre as a fraction of the shape width. bg = colour behind
+// the image where it does not cover the shape ('transparent' allowed on the page).
+const LOGO_CROP_SHAPES = ['dash', 'login', 'ios'];
+let brandCrop = (window.MACRM_BRAND && window.MACRM_BRAND.crop) || (() => {
+  try { return JSON.parse(localStorage.getItem('macrm_logo_crop') || 'null'); } catch (e) { return null; }
+})();
+let brandCropDefault = null;
+const brandImgDims = {};       // image URL → natural size (for the printable report)   // { src, crop } starting crop for a logo with no saved crop
+function setBrandCrop(crop) {
+  brandCrop = crop || null;
+  try {
+    if (brandCrop) localStorage.setItem('macrm_logo_crop', JSON.stringify(brandCrop));
+    else localStorage.removeItem('macrm_logo_crop');
+  } catch (e) {}
 }
 
-// Draws the COMPLETE logo centred in a size×size square, keeping its proportions:
-// never cropped, stretched or recoloured. `fill`: null = transparent around the logo,
-// { solid: '#fff' } = one colour, { edges } = continue the logo's own edge colours.
-function drawBrandIcon(img, size, mask, fill) {
+// Corner radius of each shape, as a fraction of its side (the real containers):
+//   dash  = rounded square — largest radius used: client view 8px / 34px (sidebar 8/40)
+//   login = circle
+//   ios   = iPhone Home Screen icon mask (≈ 22.4%)
+const LOGO_SHAPE_RADIUS = { dash: 0.235, login: 0.5, ios: 0.224 };
+
+// Biggest zoom at which the COMPLETE image (no part cut off, own aspect ratio) fits inside
+// the shape — including its rounded corners / the circle. Zoom 1 = image fills the shape.
+function logoFitZoom(natW, natH, shape) {
+  const a = (natW || 1) / (natH || 1), r = LOGO_SHAPE_RADIUS[shape] ?? 0;
+  const fits = z => {
+    const hw = z * Math.max(a, 1) / 2, hh = z * Math.max(1, 1 / a) / 2;   // half width / height
+    const cx = 0.5 - hw, cy = 0.5 - hh;                                    // gap to the edges
+    if (cx < -1e-9 || cy < -1e-9) return false;
+    if (cx >= r || cy >= r) return true;
+    return (r - cx) * (r - cx) + (r - cy) * (r - cy) <= r * r;            // corner inside the arc
+  };
+  let lo = 0, hi = Math.min(a, 1 / a);          // hi = plain "contain" in a square
+  if (!fits(hi)) {
+    for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    hi = lo;
+  }
+  // Small safety margin so anti-aliasing never shaves an edge pixel; a bit more on the
+  // iPhone icon because iOS uses a smooth "squircle" corner, slightly rounder than an arc.
+  return Math.floor(hi * (shape === 'ios' ? 0.96 : 0.98) * 10000) / 10000;
+}
+
+// Default crop = show the complete image inside every shape (contain), centred.
+// Empty space: 'auto' = continue the image's own edge colours (photo / solid image),
+// or a plain light / dark colour behind a logo with a transparent background.
+function defaultLogoCrop(img) {
+  const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+  const edges = brandEdges(img);
+  const crop = { bg: edges && !edges.transparent ? 'auto' : brandBackgroundFor(img) };
+  LOGO_CROP_SHAPES.forEach(k => { crop[k] = { z: logoFitZoom(w, h, k), x: 0, y: 0 }; });
+  return crop;
+}
+
+// Edge colours, cached per image URL (also used for the printable report).
+const brandEdgeCache = {};
+function brandEdges(img) {
+  const key = img.src || img.currentSrc;
+  if (key && brandEdgeCache[key] !== undefined) return brandEdgeCache[key];
+  const e = brandEdgeColors(img);
+  if (key) brandEdgeCache[key] = e;
+  return e;
+}
+// CSS background for the space around the image. 'auto' = image's edge colours:
+// wide image → top half / bottom half; tall image → left half / right half.
+function brandBgCss(bg, img, src) {
+  if (!bg || bg === 'transparent') return 'transparent';
+  if (bg !== 'auto') return bg;
+  const e = img ? brandEdges(img) : brandEdgeCache[src];
+  if (!e) return '#ffffff';
+  if (e.transparent) return img ? brandBackgroundFor(img) : '#ffffff';
+  const w = img ? img.naturalWidth : (brandImgDims[src] || {}).w, h = img ? img.naturalHeight : (brandImgDims[src] || {}).h;
+  const all = e.all || '#ffffff';
+  return (w || 1) >= (h || 1)
+    ? `linear-gradient(to bottom, ${e.top || all} 0 50%, ${e.bottom || all} 50% 100%)`
+    : `linear-gradient(to right, ${e.left || all} 0 50%, ${e.right || all} 50% 100%)`;
+}
+function rgbToHex(c) {
+  const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(c || '');
+  return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : null;
+}
+
+// Where the image goes inside a square shape of side 1: { w, h, left, top } (fractions).
+function logoCropBox(natW, natH, part) {
+  const a = (natW || 1) / (natH || 1);
+  const p = part || { z: Math.min(a, 1 / a), x: 0, y: 0 };   // no setting → whole image (contain)
+  const w = (a >= 1 ? a : 1) * p.z, h = (a >= 1 ? 1 : 1 / a) * p.z;
+  return { w, h, left: 0.5 + (p.x || 0) - w / 2, top: 0.5 + (p.y || 0) - h / 2 };
+}
+
+// Positions an <img class="brand-logo-img"> inside its (square) container — the container
+// itself is never resized. bg (optional): colour behind the image → container's --logo-bg.
+function placeBrandImg(img, part, bg) {
+  const go = () => {
+    if (!img.naturalWidth) return;
+    brandImgDims[img.src] = { w: img.naturalWidth, h: img.naturalHeight };
+    if (bg !== undefined && img.parentElement) img.parentElement.style.setProperty('--logo-bg', brandBgCss(bg, img));
+    const b = logoCropBox(img.naturalWidth, img.naturalHeight, part);
+    img.style.left = (b.left * 100) + '%';
+    img.style.top = (b.top * 100) + '%';
+    img.style.width = (b.w * 100) + '%';
+    img.style.height = (b.h * 100) + '%';
+    img.style.objectFit = 'fill';   // box already has the image's own proportions
+  };
+  img.onload = go;
+  if (img.complete) go();
+}
+
+// Draws one square icon from the image using a crop setting — same geometry as the page
+// (logoCropBox). bg: colour, 'auto' (image's edge colours) or null (transparent).
+function drawCroppedIcon(img, size, part, bg) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const k = brandFitScale(img.naturalWidth, img.naturalHeight, mask) * size;
-  const scale = k / Math.max(img.naturalWidth, img.naturalHeight);
-  const dw = Math.max(1, Math.round(img.naturalWidth * scale));
-  const dh = Math.max(1, Math.round(img.naturalHeight * scale));
-  const dx = Math.round((size - dw) / 2), dy = Math.round((size - dh) / 2);
-  if (fill && fill.solid) { ctx.fillStyle = fill.solid; ctx.fillRect(0, 0, size, size); }
-  if (fill && fill.edges) {
-    const ed = fill.edges, paint = (c, x, y, w, h) => { if (c && w > 0 && h > 0) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); } };
-    paint(ed.all || '#ffffff', 0, 0, size, size);
-    if (dw >= dh) {   // wide logo → space above / below takes the top / bottom edge colour
-      paint(ed.top, 0, 0, size, dy + 1);
-      paint(ed.bottom, 0, dy + dh - 1, size, size - dy - dh + 1);
-    } else {          // tall logo → space left / right takes the left / right edge colour
-      paint(ed.left, 0, 0, dx + 1, size);
-      paint(ed.right, dx + dw - 1, 0, size - dx - dw + 1, size);
+  if (bg === 'auto') {
+    const e = brandEdges(img);
+    if (!e || e.transparent) { ctx.fillStyle = brandBackgroundFor(img); ctx.fillRect(0, 0, size, size); }
+    else {
+      const all = e.all || '#ffffff', half = Math.ceil(size / 2);
+      const wide = img.naturalWidth >= img.naturalHeight;
+      ctx.fillStyle = (wide ? e.top : e.left) || all; ctx.fillRect(0, 0, wide ? size : half, wide ? half : size);
+      ctx.fillStyle = (wide ? e.bottom : e.right) || all;
+      if (wide) ctx.fillRect(0, size - half, size, half); else ctx.fillRect(size - half, 0, half, size);
     }
-  }
+  } else if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size); }
+  const b = logoCropBox(img.naturalWidth, img.naturalHeight, part);
+  const dw = Math.max(1, Math.round(b.w * size)), dh = Math.max(1, Math.round(b.h * size));
+  const dx = Math.round(b.left * size), dy = Math.round(b.top * size);
   // Halve step by step for big reductions (sharper small icons than one big jump)
   let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
   while (sw / 2 >= dw && sh / 2 >= dh) {
@@ -5380,23 +5535,22 @@ function drawBrandIcon(img, size, mask, fill) {
   return canvas.toDataURL('image/png');
 }
 
-async function buildBrandIcons(src) {
+// All icon sizes for the logo + crop. iPhone / Android maskable icons cannot be transparent
+// (iOS paints it black), so they always get a solid colour behind the image.
+async function buildBrandIcons(src, crop) {
   const img = await loadBrandImage(src);
-  const edges = brandEdgeColors(img);
-  const transparentLogo = !edges || edges.transparent;
-  // iPhone and Android maskable icons cannot be transparent (iOS paints it black):
-  // transparent logo → plain light/dark colour behind it; photo/solid logo → its own edge colours.
-  const opaque = transparentLogo ? { solid: brandBackgroundFor(img) } : { edges };
-  // PWA "any" icons support transparency → a transparent logo stays transparent.
-  const pwa = transparentLogo ? null : { edges };
+  const c = crop || defaultLogoCrop(img);
+  const solid = c.bg && c.bg !== 'transparent' ? c.bg : brandBackgroundFor(img);   // iOS: never transparent
+  const pageBg = c.bg && c.bg !== 'transparent' ? c.bg : null;
   return {
     icons: {
-      'favicon-32':        drawBrandIcon(img, 32, 'none', null),        // browser tab: transparent stays transparent
-      'apple-touch-icon':  drawBrandIcon(img, 180, 'rounded', opaque),  // iPhone "Add to Home Screen"
-      'icon-192':          drawBrandIcon(img, 192, 'rounded', pwa),
-      'icon-512':          drawBrandIcon(img, 512, 'rounded', pwa),
-      'icon-maskable-512': drawBrandIcon(img, 512, 'circle', opaque),   // Android adaptive icon safe zone
+      'favicon-32':        drawCroppedIcon(img, 32, c.dash, pageBg),   // browser tab
+      'apple-touch-icon':  drawCroppedIcon(img, 180, c.ios, solid),    // iPhone "Add to Home Screen" (iOS rounds the corners)
+      'icon-192':          drawCroppedIcon(img, 192, c.ios, pageBg),   // PWA
+      'icon-512':          drawCroppedIcon(img, 512, c.ios, pageBg),
+      'icon-maskable-512': drawCroppedIcon(img, 512, c.ios, solid),    // Android adaptive icon
     },
+    crop: c,
     width: img.naturalWidth, height: img.naturalHeight,
   };
 }
@@ -5424,6 +5578,7 @@ async function syncBrand() {
   try { info = await apiFetch('/api/brand'); } catch (e) { return null; }
   if (!info || !info.success) return null;
   brandInfo = info;
+  setBrandCrop(info.crop);
   updateBrandHead(info);
   return info;
 }
@@ -5436,7 +5591,7 @@ async function maybeRepairBrandIcons() {
   const info = await syncBrand();
   if (!info || !info.hasLogo || info.iconsFresh) return;
   try {
-    const built = await buildBrandIcons(info.urls.logo);
+    const built = await buildBrandIcons(info.urls.logo, info.crop);
     const res = await apiFetch('/api/brand/icons', { method: 'POST', body: JSON.stringify({ version: info.version, icons: built.icons }) });
     if (res && res.success) { brandInfo = res; updateBrandHead(res); renderBrandStatus(res); }
   } catch (e) { console.warn('[brand] icons repair failed', e); }
@@ -5477,34 +5632,183 @@ function handleCrmLogoUpload(input) {
   if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { toast('Logo PNG, JPG ya WEBP honi chahiye', false); return; }
   if (file.size > 2 * 1024 * 1024) { toast('Logo 2MB se choti honi chahiye', false); return; }
   const reader = new FileReader();
-  reader.onload = async function(e) {
-    const dataUrl = e.target.result;
+  // Nothing is saved yet: the admin first adjusts the logo for each shape, then presses Save.
+  reader.onload = e => openLogoCropEditor({ mode: 'new', src: e.target.result });
+  reader.onerror = () => toast('Logo file parh nahi saka', false);
+  reader.readAsDataURL(file);
+}
+
+// ── Logo adjust / crop editor ──────────────────────────────
+const LOGO_CROP_LABELS = {
+  dash:  ['Dashboard / Sidebar', 'Rounded square'],
+  login: ['Login Page', 'Circle'],
+  ios:   ['iPhone App Icon', 'Rounded square'],
+};
+let logoCropState = null;   // { mode, src, img, crop }
+
+async function openLogoCropEditor(opts) {
+  if (role !== 'admin') { toast('CRM logo sirf Admin change kar sakta hai', false); return; }
+  let src = opts && opts.src;
+  const mode = (opts && opts.mode) || 'adjust';
+  if (mode === 'adjust') {
+    if (!brandInfo || !brandInfo.hasLogo) { toast('Pehle logo upload karein', false); return; }
+    src = (brandInfo.urls && brandInfo.urls.logo) || brandLogoUrl(brandInfo.version);
+  }
+  let img;
+  try { img = await loadBrandImage(src); }
+  catch (e) { toast('Logo image parh nahi saka — doosri file try karein', false); return; }
+  const start = mode === 'adjust' && brandCrop ? brandCrop : defaultLogoCrop(img);
+  logoCropState = { mode, src, img, crop: JSON.parse(JSON.stringify(start)) };
+  const grid = document.getElementById('logo-crop-grid');
+  grid.innerHTML = LOGO_CROP_SHAPES.map(k => `
+    <div class="lc-card">
+      <div class="lc-title">${LOGO_CROP_LABELS[k][0]}<span>${LOGO_CROP_LABELS[k][1]}</span></div>
+      <div class="lc-frame lc-${k}" id="lc-frame-${k}" data-shape="${k}" title="Drag = move, scroll / pinch = zoom"><img class="brand-logo-img" alt="" draggable="false"/></div>
+      <div class="lc-zoom">
+        <button type="button" onclick="logoCropZoom('${k}',1/1.1)" title="Zoom out">−</button>
+        <input type="range" id="lc-zoom-${k}" min="10" max="500" step="1" oninput="logoCropSetZoom('${k}',this.value/100)"/>
+        <button type="button" onclick="logoCropZoom('${k}',1.1)" title="Zoom in">+</button>
+      </div>
+      <div class="lc-pad">
+        <button type="button" onclick="logoCropMove('${k}',0,-1)" title="Up">↑</button>
+        <button type="button" onclick="logoCropMove('${k}',-1,0)" title="Left">←</button>
+        <button type="button" onclick="logoCropMove('${k}',1,0)" title="Right">→</button>
+        <button type="button" onclick="logoCropMove('${k}',0,1)" title="Down">↓</button>
+      </div>
+      <div class="lc-actions">
+        <button type="button" onclick="logoCropPreset('${k}','fill')">Fill</button>
+        <button type="button" onclick="logoCropPreset('${k}','fit')">Poora dikhao</button>
+        <button type="button" onclick="logoCropPreset('${k}','center')">Center</button>
+        <button type="button" onclick="logoCropCopyToAll('${k}')" title="Yehi setting baqi dono par">Sab par</button>
+      </div>
+    </div>`).join('');
+  LOGO_CROP_SHAPES.forEach(k => {
+    const frame = document.getElementById('lc-frame-' + k);
+    frame.querySelector('img').src = src;
+    logoCropBindDrag(frame, k);
+  });
+  logoCropRender();
+  document.getElementById('logoCropModal').classList.add('open');
+}
+function closeLogoCropEditor() {
+  document.getElementById('logoCropModal').classList.remove('open');
+  logoCropState = null;
+}
+function logoCropRender() {
+  const st = logoCropState; if (!st) return;
+  const bg = st.crop.bg || 'auto';
+  LOGO_CROP_SHAPES.forEach(k => {
+    const frame = document.getElementById('lc-frame-' + k);
+    frame.classList.toggle('lc-transparent', bg === 'transparent');
+    placeBrandImg(frame.querySelector('img'), st.crop[k], bg);
+    const r = document.getElementById('lc-zoom-' + k);
+    if (r) r.value = Math.round(st.crop[k].z * 100);
+  });
+  document.querySelectorAll('#logo-crop-bg [data-bg]').forEach(b => b.classList.toggle('sel', b.dataset.bg === bg));
+  const picker = document.getElementById('logo-crop-bg-color');
+  if (picker && /^#[0-9a-f]{6}$/i.test(bg)) picker.value = bg;
+}
+const lcClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function logoCropSetZoom(k, z) {
+  if (!logoCropState) return;
+  logoCropState.crop[k].z = +lcClamp(z, 0.1, 5).toFixed(3);
+  logoCropRender();
+}
+function logoCropZoom(k, f) { if (logoCropState) logoCropSetZoom(k, logoCropState.crop[k].z * f); }
+function logoCropMove(k, dx, dy) {
+  if (!logoCropState) return;
+  const p = logoCropState.crop[k], step = 0.02;
+  p.x = +lcClamp(p.x + dx * step, -1.5, 1.5).toFixed(3);
+  p.y = +lcClamp(p.y + dy * step, -1.5, 1.5).toFixed(3);
+  logoCropRender();
+}
+function logoCropPreset(k, kind) {
+  const st = logoCropState; if (!st) return;
+  if (kind === 'fill') st.crop[k] = { z: 1, x: 0, y: 0 };   // fills the shape (edges cropped)
+  else if (kind === 'fit') st.crop[k] = { z: logoFitZoom(st.img.naturalWidth, st.img.naturalHeight, k), x: 0, y: 0 };
+  else { st.crop[k].x = 0; st.crop[k].y = 0; }
+  logoCropRender();
+}
+function logoCropCopyToAll(k) {
+  const st = logoCropState; if (!st) return;
+  LOGO_CROP_SHAPES.forEach(o => { if (o !== k) st.crop[o] = { ...st.crop[k] }; });
+  logoCropRender();
+  toast('Ye setting teeno shapes par lag gayi');
+}
+function logoCropSetBg(bg) {
+  if (!logoCropState) return;
+  logoCropState.crop.bg = bg;   // 'auto' = image's own edge colours
+  logoCropRender();
+}
+// Drag to move, mouse wheel / pinch to zoom.
+function logoCropBindDrag(frame, k) {
+  const pts = new Map();
+  let last = null, pinch = null;
+  frame.addEventListener('pointerdown', e => {
+    frame.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    last = { x: e.clientX, y: e.clientY };
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: logoCropState.crop[k].z };
+    }
+  });
+  frame.addEventListener('pointermove', e => {
+    if (!logoCropState || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.d > 0) logoCropSetZoom(k, pinch.z * d / pinch.d);
+      return;
+    }
+    const size = frame.clientWidth || 1, p = logoCropState.crop[k];
+    p.x = +lcClamp(p.x + (e.clientX - last.x) / size, -1.5, 1.5).toFixed(3);
+    p.y = +lcClamp(p.y + (e.clientY - last.y) / size, -1.5, 1.5).toFixed(3);
+    last = { x: e.clientX, y: e.clientY };
+    logoCropRender();
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; const r = [...pts.values()][0]; if (r) last = { ...r }; };
+  frame.addEventListener('pointerup', end);
+  frame.addEventListener('pointercancel', end);
+  frame.addEventListener('wheel', e => {
+    e.preventDefault();
+    logoCropZoom(k, e.deltaY < 0 ? 1.06 : 1 / 1.06);
+  }, { passive: false });
+}
+
+async function saveLogoCrop() {
+  const st = logoCropState; if (!st) return;
+  const btn = document.getElementById('logo-crop-save');
+  if (btn) btn.disabled = true;
+  try {
     let built;
-    try { built = await buildBrandIcons(dataUrl); }
-    catch (err) { toast('Logo image parh nahi saka — doosri file try karein', false); return; }
-    const previous = localStorage.getItem('macrm_logo') || null;
-    applyCrmLogo(dataUrl);                       // preview while saving
+    try { built = await buildBrandIcons(st.src, st.crop); }
+    catch (err) { toast('Icons nahi ban sake — doosri image try karein', false); return; }
     toast('Logo aur icons save ho rahe hain…');
     let res;
     try {
-      res = await apiFetch('/api/brand/logo', { method: 'POST', body: JSON.stringify({ logo: dataUrl, icons: built.icons }) });
+      res = st.mode === 'new'
+        ? await apiFetch('/api/brand/logo', { method: 'POST', body: JSON.stringify({ logo: st.src, icons: built.icons, crop: st.crop }) })
+        : await apiFetch('/api/brand/logo/crop', { method: 'POST', body: JSON.stringify({ version: brandInfo && brandInfo.version, icons: built.icons, crop: st.crop }) });
     } catch (err) { res = { success: false, message: 'Server se connect nahi hua' }; }
     if (!res || !res.success) {
-      applyCrmLogo(previous);                    // roll back — do not pretend it was saved
       toast('❌ Logo save NAHI hua: ' + ((res && res.message) || 'server error'), false);
       return;
     }
     brandInfo = res;
+    setBrandCrop(res.crop || st.crop);
     updateBrandHead(res);
     applyCrmLogo(brandLogoUrl(res.version));
     renderBrandStatus(res);
+    closeLogoCropEditor();
     const small = Math.min(built.width, built.height) < 512;
     toast(small
       ? '✓ Logo save ho gaya. Tip: 512×512 ya bari image se iPhone/PWA icon zyada sharp banega'
       : '✓ Logo save ho gaya — favicon, iPhone aur PWA icons bhi update ho gaye');
-  };
-  reader.onerror = () => toast('Logo file parh nahi saka', false);
-  reader.readAsDataURL(file);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function removeCrmLogo() {
   let res;
@@ -5512,6 +5816,7 @@ async function removeCrmLogo() {
   catch (e) { res = { success: false, message: 'Server se connect nahi hua' }; }
   if (!res || !res.success) { toast('❌ Logo remove nahi hua: ' + ((res && res.message) || 'server error'), false); return; }
   brandInfo = res;
+  setBrandCrop(null);
   updateBrandHead(res);
   applyCrmLogo(null);
   renderBrandStatus(res);
@@ -5524,10 +5829,22 @@ function applyCrmLogo(dataUrl) {
     else localStorage.removeItem('macrm_logo');
   } catch (e) { /* storage full / private mode */ }
 
-  // Every on-page placement: [box, fallback "MA" text, <img>]. The box takes the logo's own
-  // shape (class has-logo), the <img> shows the whole image (class brand-logo-img).
+  // Every on-page placement: [box, fallback "MA" text, <img>, crop shape]. The box keeps its
+  // original shape and size; only the image inside is fitted / zoomed / moved (placeBrandImg).
   // (favicon / iPhone / PWA icons: updateBrandHead() — they come from the server's versioned files)
   const $ = id => document.getElementById(id);
+  // No crop saved yet (logo from before this feature) → work out the same starting crop
+  // the icons use, once the image has loaded.
+  let crop = brandCrop;
+  if (!crop && dataUrl) {
+    if (brandCropDefault && brandCropDefault.src === dataUrl) crop = brandCropDefault.crop;
+    else loadBrandImage(dataUrl).then(img => {
+      brandCropDefault = { src: dataUrl, crop: defaultLogoCrop(img) };
+      if (!brandCrop && localStorage.getItem('macrm_logo') === dataUrl) applyCrmLogo(dataUrl);
+    }).catch(() => {});
+  }
+  const bg = crop && crop.bg ? crop.bg : 'transparent';
+  const bgNow = brandBgCss(bg, null, dataUrl);   // before the image has loaded
   const spots = [
     [$('sb-logo-mark'), $('sb-logo-text'), $('sb-logo-img')],                       // 1. sidebar
     [$('crm-logo-preview-wrap'), $('crm-logo-preview-text'), $('crm-logo-preview-img')], // 2. CRM Logo settings
@@ -5535,21 +5852,27 @@ function applyCrmLogo(dataUrl) {
     [$('cv-logo-mark'), $('cv-logo-text'), $('cv-logo-img')],                       // 4. client order view
   ];
   for (const [box, text, img] of spots) {
-    if (box) box.classList.toggle('has-logo', !!dataUrl);
+    if (box) { box.classList.toggle('has-logo', !!dataUrl); box.style.setProperty('--logo-bg', bgNow); }
     if (text) text.style.display = dataUrl ? 'none' : '';
     if (img) {
-      if (dataUrl) { img.src = dataUrl; img.style.display = 'block'; }
-      else { img.removeAttribute('src'); img.style.display = 'none'; }
+      if (dataUrl) {
+        img.style.display = 'block';
+        if (img.getAttribute('src') !== dataUrl) img.src = dataUrl;
+        placeBrandImg(img, crop && crop.dash, bg);
+      } else { img.removeAttribute('src'); img.style.display = 'none'; }
     }
   }
 
-  // 5. Login screen (no circle / white disc around an uploaded logo)
+  // 5. Login screen: the original circle stays; the image is fitted inside it.
   const loginRing = $('loginLogoRing');
   if (loginRing) {
     loginRing.classList.toggle('has-logo', !!dataUrl);
+    loginRing.style.setProperty('--logo-bg', bgNow);
     if (dataUrl) {
       loginRing.innerHTML = `<img class="brand-logo-img" alt="Logo"/><span class="cam-badge">📷</span>`;
-      loginRing.querySelector('img').src = dataUrl;
+      const li = loginRing.querySelector('img');
+      li.src = dataUrl;
+      placeBrandImg(li, crop && crop.login, bg);
     } else {
       loginRing.innerHTML = `<span class="login-logo-mark-text">MA</span><span class="cam-badge">📷</span>`;
     }
