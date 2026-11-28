@@ -12,7 +12,7 @@ const fs       = require('fs');
 const crypto   = require('crypto');
 const zlib     = require('zlib');
 
-// ── .env — GEMINI_API_KEY yahan rakhein, code mein nahi ────────
+// ── .env — OPENROUTER_API_KEY yahan rakhein, code mein nahi ────
 // Own small reader so it works on every Node version and forgives
 // common Windows mistakes: Notepad saving ".env.txt", a browser saving
 // the download as "env" or "_env", UTF-8 BOM, quotes, spaces around "=".
@@ -34,13 +34,13 @@ function readEnvFile(file) {
 }
 const envInfo = { file: null, fromEnvVar: false, notes: [] };
 (function loadEnv() {
-  if ((process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()) envInfo.fromEnvVar = true;
+  if ((process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()) envInfo.fromEnvVar = true;
   for (const name of ENV_CANDIDATES) {
     const file = path.join(__dirname, name);
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
     let vars;
     try { vars = readEnvFile(file); } catch (e) { envInfo.notes.push(`${name} read nahi hui: ${e.message}`); continue; }
-    const hasKey = !!(vars.GEMINI_API_KEY || vars.GOOGLE_API_KEY);
+    const hasKey = !!(vars.OPENROUTER_API_KEY || vars.GEMINI_API_KEY || vars.GOOGLE_API_KEY);
     if (name === '.env.example' && !hasKey) continue;   // untouched example file
     if (!envInfo.file) {
       envInfo.file = name;
@@ -56,29 +56,32 @@ const envInfo = { file: null, fromEnvVar: false, notes: [] };
   }
 })();
 const ai = require('./ai-import');
-const paddleocr = require('./paddleocr-provider');
 const { createExtractionService } = require('./extraction-jobs');
 const phoneUtil   = require('./phone');
 const waSender    = require('./whatsapp-sender');
 const createWaFlow = require('./whatsapp-workflow');
-const keyCheck = ai.cleanApiKey(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '');
-const GEMINI_API_KEY = keyCheck.key;
-// ── Backup AI providers (used automatically when the main Gemini key is busy / out of quota) ──
-//   GEMINI_API_KEY_2, GEMINI_API_KEY_3 = extra Gemini keys (best: from a DIFFERENT Google account/project)
-//   NVIDIA_API_KEY = free key from build.nvidia.com; NVIDIA_MODEL default nvidia/muse-glimmer-30b (reads images)
+// ── DATA EXTRACTION: OpenRouter ONLY ─────────────────────────
+//   OPENROUTER_API_KEY = key from openrouter.ai (server-side only — never sent to the browser or logged)
+//   OPENROUTER_MODEL   = any vision-capable OpenRouter model; change it without touching code
+const keyCheck = ai.cleanApiKey(process.env.OPENROUTER_API_KEY || '');
+const OPENROUTER_API_KEY = keyCheck.key;
+const OPENROUTER_MODEL = String(process.env.OPENROUTER_MODEL || 'anthropic/claude-sonnet-5.5').trim();
+// ── Gemini / NVIDIA keys below are NOT used for extraction any more. They are only passed to the
+//    optional WhatsApp message writer (WHATSAPP_MESSAGE=gemini), which is unchanged.
+const GEMINI_API_KEY = ai.cleanApiKey(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').key;
 const GEMINI_KEYS = [GEMINI_API_KEY, ...['GEMINI_API_KEY_2', 'GEMINI_API_KEY_3'].map(n => ai.cleanApiKey(process.env[n] || '').key)]
   .filter((k, i, arr) => k && arr.indexOf(k) === i);
 const NVIDIA_API_KEY = String(process.env.NVIDIA_API_KEY || '').replace(/^\uFEFF/, '').trim().replace(/^["']+|["']+$/g, '').split(/\s+/)[0] || '';
 const NVIDIA_MODEL = (process.env.NVIDIA_MODEL || 'nvidia/muse-glimmer-30b').trim();
 const NVIDIA_BASE_URL = (process.env.NVIDIA_BASE_URL || ai.NVIDIA_BASE_DEFAULT).trim();
-const AI_ENABLED = !!(GEMINI_KEYS.length || NVIDIA_API_KEY || paddleocr.PADDLEOCR_ENABLED);
+const AI_ENABLED = !!OPENROUTER_API_KEY;
 const GEMINI_MODEL   = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim().replace(/^models\//, '');
 // Backup models used only when the main model is busy (HTTP 503 "high demand").
 // Stable (GA) models by default; override in .env with GEMINI_FALLBACK_MODELS=a,b
 const GEMINI_FALLBACK_MODELS = String(process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite')
   .split(',').map(m => m.trim().replace(/^models\//, '')).filter(m => m && m !== GEMINI_MODEL);
 // Result of the startup key check, shown in the Import modal
-let aiHealth = { state: GEMINI_API_KEY ? 'checking' : 'off', message: '' };
+let aiHealth = { state: OPENROUTER_API_KEY ? 'checking' : 'off', message: '' };
 
 const app  = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -906,7 +909,7 @@ app.get('/api/report/months', async (req, res) => {
 
 // ════════════════════════════════════════════════════════════
 //  🤖 AI SCREENSHOT IMPORT → PLACE ORDER
-//  Flow: screenshot → Gemini → validated JSON → review screen
+//  Flow: screenshot → OpenRouter (vision model) → validated JSON → review screen
 //        → human confirms → /api/clients/save → database
 //  /api/ai/extract NEVER writes to the database.
 // ════════════════════════════════════════════════════════════
@@ -924,14 +927,14 @@ function aiRateOk(ip) {
 
 const AI_USER_MESSAGES = {
   config:       'AI import is not set up correctly on the server.',
-  timeout:      'Gemini took too long to answer.',
-  rate_limited: 'Gemini usage limit reached — wait a minute and retry.',
-  blocked:      'Gemini refused to read this screenshot.',
-  invalid_json: 'Gemini answered, but the answer could not be read.',
-  empty:        'Gemini sent an empty answer.',
-  bad_request:  'Gemini rejected the request.',
-  network:      'The server could not connect to Gemini — check the internet connection, firewall or antivirus.',
-  upstream:     'Gemini had a problem answering.',
+  timeout:      'OpenRouter took too long to answer (60 s).',
+  rate_limited: 'OpenRouter usage limit reached — wait a minute and retry.',
+  blocked:      'The AI refused to read this screenshot.',
+  invalid_json: 'OpenRouter answered, but the answer could not be read.',
+  empty:        'OpenRouter sent an empty answer.',
+  bad_request:  'OpenRouter rejected the request.',
+  network:      'The server could not connect to OpenRouter — check the internet connection, firewall or antivirus.',
+  upstream:     'OpenRouter had a problem answering.',
   bad_image:    'This file could not be used as a screenshot.',
 };
 
@@ -940,17 +943,16 @@ app.get('/api/ai/status', (req, res) => {
   res.json({
     success: true,
     enabled: AI_ENABLED,
-    model: GEMINI_API_KEY ? GEMINI_MODEL : (NVIDIA_API_KEY ? NVIDIA_MODEL : null),
-    backups: { geminiKeys: Math.max(0, GEMINI_KEYS.length - 1), nvidia: NVIDIA_API_KEY ? NVIDIA_MODEL : null },
+    model: OPENROUTER_API_KEY ? OPENROUTER_MODEL : null,
+    provider: 'openrouter',
     maxImages: ai.LIMITS.MAX_IMAGES,
     reason: AI_ENABLED ? null : (envInfo.file || envInfo.fromEnvVar ? (keyCheck.problem || 'empty') : 'no_env_file'),
     health: aiHealth,
-    paddleocr: { enabled: paddleocr.PADDLEOCR_ENABLED, baseUrl: paddleocr.PADDLEOCR_BASE_URL },
   });
 });
 
-// ── Gemini busy (HTTP 500/502/503/504, "high demand") → retry automatically ──
-// A 503 means Google's servers were overloaded; the screenshot never got read.
+// ── OpenRouter busy (HTTP 500/502/503/504) → one quick automatic retry ──
+// A 5xx means the model provider was overloaded; the screenshot never got read.
 // Retry the same model with a short wait, then try any backup models.
 // Only ONE short retry, ever — regardless of whether a backup key/model exists.
 // (Previously a single-key setup got up to 4 attempts at a 60s timeout each — over
@@ -977,8 +979,7 @@ const aiSleep = (ms, signal) => new Promise(r => {
 function aiIsQuota(e) {
   return !!e && (e.code === 'rate_limited' || /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(`${e.message || ''} ${e.detail || ''}`));
 }
-// Providers are tried in this order: every Gemini key (main model, then backup models),
-// then NVIDIA. A provider that just failed is skipped for a while (cool-down) so the NEXT
+// Only ONE provider is used for extraction: OpenRouter with OPENROUTER_MODEL. A provider that just failed is skipped for a while (cool-down) so the NEXT
 // screenshots go straight to a working one instead of waiting through the same errors again.
 // Each screenshot is handled on its own: the ones already read are never redone.
 const aiCooldown = new Map();               // provider id → timestamp until which it is skipped
@@ -987,14 +988,10 @@ const AI_COOLDOWN_BUSY_MS  = 30000;         // 503 etc.
 const AI_COOLDOWN_KEY_MS   = 600000;        // bad key / model missing
 function aiBuildChain() {
   const chain = [];
-  GEMINI_KEYS.forEach((key, ki) => {
-    [GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS].forEach(model =>
-      chain.push({ id: `gemini${ki}:${model}`, kind: 'gemini', key, model, label: `Gemini key ${ki + 1} / ${model}` }));
-  });
-  if (NVIDIA_API_KEY) chain.push({ id: `nvidia:${NVIDIA_MODEL}`, kind: 'nvidia', model: NVIDIA_MODEL, label: `NVIDIA / ${NVIDIA_MODEL}` });
+  if (OPENROUTER_API_KEY) chain.push({ id: `openrouter:${OPENROUTER_MODEL}`, kind: 'openrouter', key: OPENROUTER_API_KEY, model: OPENROUTER_MODEL, label: `OpenRouter / ${OPENROUTER_MODEL}` });
   return chain;
 }
-async function aiCallGeminiWithRetry(opts, log, signal) {
+async function aiCallWithRetry(opts, log, signal) {
   const chain = aiBuildChain();
   if (!chain.length) throw new ai.AiError('config', AI_USER_MESSAGES.config);
   const now = Date.now();
@@ -1010,9 +1007,7 @@ async function aiCallGeminiWithRetry(opts, log, signal) {
     const waits = n === 0 ? AI_RETRY_WAITS_MS : [];
     for (let attempt = 0; attempt <= waits.length; attempt++) {
       try {
-        const out = entry.kind === 'gemini'
-          ? await ai.callGemini({ ...opts, apiKey: entry.key, model: entry.model, signal })
-          : await ai.callNvidia({ apiKey: NVIDIA_API_KEY, model: entry.model, baseUrl: NVIDIA_BASE_URL, image: opts.image, index: opts.index, total: opts.total, ocrText: opts.ocrText, signal });
+        const out = await ai.callOpenRouter({ ...opts, apiKey: entry.key, model: entry.model, signal });
         if (n > 0 || attempt) log(`succeeded on ${entry.label} (attempt ${attempt + 1})`);
         aiCooldown.delete(entry.id);
         return { ...out, provider: entry.label };
@@ -1044,7 +1039,7 @@ async function aiCallGeminiWithRetry(opts, log, signal) {
   }
   if (signal && signal.aborted) throw new ai.AiError('aborted', 'Request was cancelled by the browser');
   const lastErr = errs.find(aiIsQuota) || errs.find(aiIsTransient) || errs[errs.length - 1] || new ai.AiError('upstream', 'No AI provider could read this screenshot');
-  const names = chain.length > 1 ? `sab ${chain.length} options (Gemini + backup)` : 'Gemini';
+  const names = 'OpenRouter';
   if (aiIsQuota(lastErr)) {
     lastErr.code = 'rate_limited';
     lastErr.message = `AI ki quota khatam ho gayi hai (HTTP 429) — ${names} try kiye. Code ki ghalti nahi: provider ne limit band kar di hai.`;
@@ -1098,13 +1093,13 @@ function aiKeepOrderFieldsOnly(draft) {
 // ── AI: EXTRACT — a cancellable JOB (saves nothing, never creates an order) ──
 //   POST /api/ai/extract            {jobId, images}  → starts the job, answers at once
 //   GET  /api/ai/extract/:id?rev=N                   → progress + (partial → final) draft
-//   POST /api/ai/extract/:id/cancel                  → aborts PaddleOCR + Gemini, marks it cancelled
-// PaddleOCR runs first (hard cap: 60 s) and its result is published immediately; Gemini then
-// verifies it against the image. Hard limit for the whole job: 120 s (EXTRACT_HARD_LIMIT_MS).
+//   POST /api/ai/extract/:id/cancel                  → aborts the OpenRouter request, marks it cancelled
+// OpenRouter reads each screenshot (60 s timeout per screenshot, OPENROUTER_TIMEOUT_MS).
+// Hard limit for the whole job: 120 s (EXTRACT_HARD_LIMIT_MS).
 const extraction = createExtractionService({
-  ai, paddleocr,
-  geminiAvailable: () => aiBuildChain().length > 0,
-  callGemini: (opts, log, signal) => aiCallGeminiWithRetry({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL, ...opts }, log, signal),
+  ai,
+  aiAvailable: () => aiBuildChain().length > 0,
+  callAi: (opts, log, signal) => aiCallWithRetry(opts, log, signal),
   finalizeDraft: aiKeepOrderFieldsOnly,
   log: msg => console.log(msg),
 });
@@ -1705,21 +1700,20 @@ function logAiSetup() {
   if (!AI_ENABLED) {
     if (!envInfo.file && !envInfo.fromEnvVar) {
       console.log(`   ❌ OFF — is folder mein ".env" file banayein: ${__dirname}`);
-      console.log('      Us mein ek line likhein:  GEMINI_API_KEY=aap_ki_key');
+      console.log('      Us mein ek line likhein:  OPENROUTER_API_KEY=aap_ki_key');
     } else if (keyCheck.problem === 'placeholder') {
-      console.log('   ❌ OFF — GEMINI_API_KEY mein abhi placeholder likha hai, asli key paste karein');
+      console.log('   ❌ OFF — OPENROUTER_API_KEY mein abhi placeholder likha hai, asli key paste karein');
     } else {
-      console.log('   ❌ OFF — GEMINI_API_KEY khali hai. "GEMINI_API_KEY=" ke baad key paste karein');
+      console.log('   ❌ OFF — OPENROUTER_API_KEY khali hai. "OPENROUTER_API_KEY=" ke baad key paste karein');
     }
     console.log('');
     return;
   }
-  console.log(`   Key: ${ai.maskKey(GEMINI_API_KEY)}${envInfo.fromEnvVar ? '  (Windows/system environment variable se)' : ''}`);
-  console.log(`   Model: ${GEMINI_MODEL}${GEMINI_FALLBACK_MODELS.length ? ' (backup: ' + GEMINI_FALLBACK_MODELS.join(', ') + ')' : ''}`);
-  console.log(`   Backup: ${GEMINI_KEYS.length > 1 ? (GEMINI_KEYS.length - 1) + ' extra Gemini key(s)' : 'koi extra Gemini key nahi'}${NVIDIA_API_KEY ? ' + NVIDIA ' + NVIDIA_MODEL : ' (NVIDIA_API_KEY set nahi)'}`);
-  if (!GEMINI_API_KEY) { console.log('   ⚠ Main GEMINI_API_KEY nahi hai — sirf backup providers chalenge'); console.log(''); return; }
+  console.log(`   Provider: OpenRouter (sirf yahi extraction ke liye)`);
+  console.log(`   Key: ${ai.maskKey(OPENROUTER_API_KEY)}${envInfo.fromEnvVar ? '  (environment variable se)' : ''}`);
+  console.log(`   Model: ${OPENROUTER_MODEL}   Timeout: ${ai.LIMITS.TIMEOUT_MS / 1000}s`);
   console.log('   Key check ho rahi hai...');
-  ai.verifyGeminiKey({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL }).then(h => {
+  ai.verifyOpenRouterKey({ apiKey: OPENROUTER_API_KEY, model: OPENROUTER_MODEL }).then(h => {
     aiHealth = h;
     const icon = h.state === 'ok' ? '✅' : '❌';
     console.log(`   ${icon} ${h.state === 'ok' ? 'ON — ' : ''}${h.message}`);

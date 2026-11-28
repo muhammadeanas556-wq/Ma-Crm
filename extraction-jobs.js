@@ -2,10 +2,11 @@
 //  MA CRM — extraction-jobs.js
 //  Screenshot extraction as a cancellable JOB:
 //
-//    Step 1  PaddleOCR  (target ~4 s)   → partial result is published immediately
-//    Step 2  Gemini    (gets the image + PaddleOCR's text as a hint)
-//            → field-level merge with PaddleOCR's result
-//    Hard cap: 120 s for the whole job (60 s PaddleOCR + 60 s Gemini) (EXTRACT_HARD_LIMIT_MS)
+//    OpenRouter vision model reads the image (60 s per screenshot, OPENROUTER_TIMEOUT_MS)
+//    → validated with the same validateParcel()/mergeParcels() as before.
+//    The old PaddleOCR → Gemini chain is no longer used by the server. The optional
+//    `paddleocr` dependency and the field-level merger are kept only for the unit tests.
+//    Hard cap: 120 s for the whole job (all screenshots) (EXTRACT_HARD_LIMIT_MS)
 //
 //  Rules implemented here
 //   • Never reject an incomplete screenshot: whatever was read is returned, the rest stays blank.
@@ -18,7 +19,7 @@
 const crypto = require('crypto');
 
 const HARD_LIMIT_MS   = Number(process.env.EXTRACT_HARD_LIMIT_MS) || 120000;   // whole job
-const GEMINI_WINDOW_MS = Number(process.env.GEMINI_WINDOW_MS) || 60000;       // Gemini's share
+const AI_WINDOW_MS     = Number(process.env.OPENROUTER_TIMEOUT_MS) || 60000;  // OpenRouter: 60 s per screenshot
 const KEEP_FINISHED_MS = 5 * 60 * 1000;                                       // result kept for polling
 const TOMBSTONE_MS     = 10 * 60 * 1000;                                      // "this id was cancelled"
 const JOB_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -241,9 +242,11 @@ function createJobManager() {
 }
 
 // ── PIPELINE ────────────────────────────────────────────────
-// deps: { ai, paddleocr, callGemini(opts, log, signal), geminiAvailable(), finalizeDraft(draft), log }
+// deps: { ai, callAi(opts, log, signal), aiAvailable(), finalizeDraft(draft), log, paddleocr? (tests only) }
+// NOTE: job.stage 'gemini' and job.notes.gemini are only wire-protocol names read by
+// public/index.html (left unchanged on purpose); they now report the OpenRouter step.
 function createExtractionService(deps) {
-  const { ai, paddleocr, callGemini, geminiAvailable, finalizeDraft } = deps;
+  const { ai, callAi, aiAvailable, finalizeDraft } = deps;
   const log = deps.log || (() => {});
   const { mergeEngines } = createMerger(ai);
   const manager = createJobManager();
@@ -282,10 +285,10 @@ function createExtractionService(deps) {
       job.rev++;
     };
 
-    // ── Step 1: PaddleOCR ──
+    // ── Optional pre-step (not used by the server any more) ──
     const t0 = Date.now();
     let ocrText = '';
-    try {
+    if (deps.paddleocr) try {
       const r = await deps.paddleocr.runPaddleOcr(image, { signal: job.ctrl.signal });
       ocrText = r.text || '';
       slot.ocr = ai.validateParcel(r.raw);
@@ -294,33 +297,34 @@ function createExtractionService(deps) {
     } catch (e) {
       if (job.state !== 'running' && job.cancelReason !== 'deadline') return;
       job.notes.paddleocr = `failed: ${e.code || 'error'}`;
-      log(`${tag} PaddleOCR unavailable (${e.code || 'error'}: ${e.message}) — going straight to Gemini`);
+      log(`${tag} PaddleOCR unavailable (${e.code || 'error'}: ${e.message}) — going straight to OpenRouter`);
     }
     if (job.state !== 'running') return;
     job.stage = 'gemini';
     job.rev++;                                   // stage/notes changed -> make pollers re-read even if the draft is unchanged
     publish();                                   // ← usable partial result shown to the user right away
 
-    // ── Step 2: Gemini (image + PaddleOCR text) ──
-    if (!geminiAvailable()) { job.notes.gemini = 'not configured'; slot.stage = 'done'; slot.final = slot.ocr ? mergeEngines(slot.ocr, null, ocrText) : null; publish(); return; }
+    // ── OpenRouter (image) ──
+    if (!aiAvailable()) { job.notes.gemini = 'not configured'; job.error = job.error || { code: 'config', message: 'OpenRouter is not configured on the server (OPENROUTER_API_KEY).' }; slot.stage = 'done'; slot.final = slot.ocr ? mergeEngines(slot.ocr, null, ocrText) : null; publish(); return; }
     const g0 = Date.now();
-    const win = withWindow(job.ctrl.signal, GEMINI_WINDOW_MS);
+    const win = withWindow(job.ctrl.signal, AI_WINDOW_MS);
     try {
-      const out = await callGemini({ image, index: i + 1, total, ocrText, onLog: m => log(`${tag} ${m}`) }, m => log(`${tag} ${m}`), win.signal);
+      const out = await callAi({ image, index: i + 1, total, ocrText, onLog: m => log(`${tag} ${m}`) }, m => log(`${tag} ${m}`), win.signal);
       slot.gem = ai.validateParcel(out.data);
       job.notes.gemini = `ok (${Date.now() - g0}ms)`;
-      log(`${tag} Gemini ok in ${Date.now() - g0}ms`);
+      log(`${tag} OpenRouter ok in ${Date.now() - g0}ms${out.provider ? ' (' + out.provider + ')' : ''}`);
     } catch (e) {
       if (job.state !== 'running' && job.cancelReason !== 'deadline') { win.done(); return; }
       const windowHit = win.signal.aborted && !job.ctrl.signal.aborted;
-      job.notes.gemini = windowHit ? `timeout after ${GEMINI_WINDOW_MS / 1000}s` : `failed: ${e.code || 'error'}`;
+      job.notes.gemini = windowHit ? `timeout after ${AI_WINDOW_MS / 1000}s` : `failed: ${e.code || 'error'}`;
       slot.errorCode = windowHit ? 'timeout' : (e.code || 'upstream');
-      slot.error = e.message;
+      slot.error = windowHit ? `OpenRouter did not answer within ${AI_WINDOW_MS / 1000} seconds` : e.message;
       if (e.code === 'config') job.error = { code: 'config', message: e.message };
-      log(`${tag} Gemini ${windowHit ? 'timed out' : 'failed'} (${e.code || 'error'}: ${e.message}) — keeping PaddleOCR result`);
+      else if (!job.error) job.error = { code: slot.errorCode, message: `OpenRouter: ${slot.error}` };   // shown in the manual form
+      log(`${tag} OpenRouter ${windowHit ? 'timed out' : 'failed'} (${e.code || 'error'}: ${e.message})`);
     } finally { win.done(); }
 
-    // Merge whatever exists. PaddleOCR's result is never discarded when Gemini fails.
+    // Merge whatever exists (only the OpenRouter result in production).
     slot.final = mergeEngines(slot.ocr, slot.gem, ocrText);
     slot.stage = 'done';
     if (job.state === 'running' || job.cancelReason === 'deadline') {
@@ -364,4 +368,4 @@ function createExtractionService(deps) {
   return { manager, start, mergeEngines, fiveFieldSummary };
 }
 
-module.exports = { createExtractionService, createJobManager, createMerger, fiveFieldSummary, HARD_LIMIT_MS, GEMINI_WINDOW_MS };
+module.exports = { createExtractionService, createJobManager, createMerger, fiveFieldSummary, HARD_LIMIT_MS, AI_WINDOW_MS };

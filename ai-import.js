@@ -1,17 +1,19 @@
 // ════════════════════════════════════════════════════════════
 //  MA CRM — AI Screenshot Import helpers (courier / COD parcels)
-//  Gemini reads: name, phone, tracking/AWB, COD amount, address.
-//  Order / Service is always set by the CRM (SPOOF), never by Gemini.
+//  OpenRouter (vision model) reads: name, phone, tracking/AWB, COD amount, address, product.
+//  Order / Service is always set by the CRM (SPOOF), never by the AI.
 //  Nothing in this file touches the database. server.js does
 //  the DB work, and only after a human has reviewed the draft.
 // ════════════════════════════════════════════════════════════
 
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+// Data extraction uses ONLY OpenRouter. Key: OPENROUTER_API_KEY, model: OPENROUTER_MODEL (server .env / Render Environment).
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_KEY_URL = 'https://openrouter.ai/api/v1/key';
 
 const LIMITS = {
   MAX_IMAGES: 5,
   MAX_IMAGE_BYTES: 5 * 1024 * 1024,   // after base64 decode
-  TIMEOUT_MS: 60000,   // TESTING: 60 s (same as PaddleOCR) —   // per HTTP attempt — a vision read that hasn't answered in 15s is not going to help a 100-200/session workflow
+  TIMEOUT_MS: Number(process.env.OPENROUTER_TIMEOUT_MS) || 60000,   // 60 s per OpenRouter extraction request
 };
 
 const CONF = ['high', 'medium', 'low'];
@@ -142,7 +144,7 @@ function parseCodAmount(raw) {
 }
 
 // ── PARCEL PROMPT + SCHEMA ──────────────────────────────────
-const SERVICE_DEFAULT = 'SPOOF';   // Order / Service — set by the CRM, never asked from Gemini
+const SERVICE_DEFAULT = 'SPOOF';   // Order / Service — set by the CRM, never asked from the AI
 const PARCEL_FIELDS = ['client_name', 'phone_number', 'tracking_id', 'cod_amount', 'address', 'product_name'];
 
 const PARCEL_PROMPT = `You are reading a courier parcel / COD shipment screenshot for a small online shop in Pakistan.
@@ -221,27 +223,7 @@ function decodeImage(input, idx) {
   return { mime, base64: buf.toString('base64'), bytes: buf.length };
 }
 
-// ── GEMINI CALL ─────────────────────────────────────────────
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-// Request variants, richest first. If Google rejects a setting (HTTP 400)
-// or the answer can't be read, the next, simpler variant is tried, so a
-// model that doesn't support one option still works.
-const REQUEST_VARIANTS = [
-  { name: 'schema+low-thinking', system: true,
-    gen: { responseMimeType: 'application/json', responseJsonSchema: PARCEL_SCHEMA, thinkingConfig: { thinkingLevel: 'low' }, mediaResolution: 'MEDIA_RESOLUTION_HIGH' } },
-  { name: 'schema', system: true, gen: { responseMimeType: 'application/json', responseJsonSchema: PARCEL_SCHEMA } },
-  { name: 'json', system: true, gen: { responseMimeType: 'application/json' } },
-  { name: 'plain', system: false, gen: null },
-];
-
-// Pulls status / code / message out of a Google error body for logs
-function geminiErrorInfo(httpStatus, json) {
-  const err = (json && json.error) || {};
-  const reasons = (Array.isArray(err.details) ? err.details : []).map(d => d && d.reason).filter(Boolean);
-  const msg = String(err.message || '').replace(/\s+/g, ' ').slice(0, 300);
-  return `HTTP ${httpStatus}${err.status ? ' ' + err.status : ''}${reasons.length ? ' [' + reasons.join(', ') + ']' : ''}${msg ? ': ' + msg : ''}`;
-}
+// ── OPENROUTER CALL (OpenAI-compatible chat/completions) ────
 
 function networkErrorInfo(e) {
   const c = e && e.cause;
@@ -249,154 +231,105 @@ function networkErrorInfo(e) {
   return `${(e && e.message) || 'network error'}${code ? ' (' + code + ')' : ''}`;
 }
 
-async function callGemini({ apiKey, model, image, index = 1, total = 1, ocrText = '', fetchImpl = globalThis.fetch, onLog = () => {}, signal = null }) {
-  if (!apiKey) throw new AiError('config', 'GEMINI_API_KEY is not set on the server');
+// Request variants, richest first. If OpenRouter / the model rejects a setting (HTTP 400/422)
+// the next, simpler variant is tried. Same prompt + same JSON shape as before, so
+// validateParcel() and everything after it is unchanged.
+const OPENROUTER_VARIANTS = [
+  { name: 'json_schema', system: true,  format: { type: 'json_schema', json_schema: { name: 'parcel', strict: false, schema: PARCEL_SCHEMA } } },
+  { name: 'json_object', system: true,  format: { type: 'json_object' } },
+  { name: 'plain',       system: false, format: null },
+];
+
+function openRouterErrorInfo(httpStatus, json) {
+  const err = (json && json.error) || {};
+  const msg = String(err.message || (json && json.message) || '').replace(/\s+/g, ' ').slice(0, 300);
+  const raw = err.metadata && err.metadata.raw ? ' — ' + String(err.metadata.raw).replace(/\s+/g, ' ').slice(0, 200) : '';
+  return `OpenRouter HTTP ${httpStatus}${err.code && err.code !== httpStatus ? ' (' + err.code + ')' : ''}${msg ? ': ' + msg : ''}${raw}`;
+}
+
+async function callOpenRouter({ apiKey, model, image, index = 1, total = 1, ocrText = '', fetchImpl = globalThis.fetch, onLog = () => {}, signal = null, timeoutMs = LIMITS.TIMEOUT_MS }) {
+  if (!apiKey) throw new AiError('config', 'OPENROUTER_API_KEY is not set on the server');
+  if (!model) throw new AiError('config', 'OPENROUTER_MODEL is not set on the server');
   if (typeof fetchImpl !== 'function') throw new AiError('config', 'This Node.js version has no fetch() — install Node 18 or newer');
   if (!image || !image.base64 || !image.mime) throw new AiError('bad_image', 'Screenshot data is missing');
   if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
 
-  const url = `${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`;
   const scrub = t => String(t || '').split(apiKey).join('***');
+  const deadline = Date.now() + timeoutMs;          // ONE 60 s budget for the whole read (all variants together)
   let lastErr = null;
 
-  for (const variant of REQUEST_VARIANTS) {
-    const body = {
-      contents: [{
-        role: 'user',
-        parts: [
-          { inlineData: { mimeType: image.mime, data: image.base64 } },
-          { text: buildUserText(index, total, !variant.system, ocrText) },
-        ],
-      }],
-    };
-    if (variant.system) body.systemInstruction = { parts: [{ text: PARCEL_PROMPT }] };
-    if (variant.gen) body.generationConfig = variant.gen;
-
-    let transient = 0;
-    while (true) {
-      if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), LIMITS.TIMEOUT_MS);
-      const onExternalAbort = () => ctrl.abort();
-      if (signal) signal.addEventListener('abort', onExternalAbort);
-      let res, json;
-      try {
-        res = await fetchImpl(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify(body),
-          signal: ctrl.signal,
-        });
-        json = await res.json().catch(() => null);
-      } catch (e) {
-        clearTimeout(timer);
-        if (signal) signal.removeEventListener('abort', onExternalAbort);
-        if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
-        if (e && e.name === 'AbortError') throw new AiError('timeout', `Gemini did not answer within ${LIMITS.TIMEOUT_MS / 1000} seconds`, `variant ${variant.name}`);
-        if (transient++ < 1) { await sleep(1200); continue; }
-        throw new AiError('network', 'The server could not reach Gemini', scrub(networkErrorInfo(e)));
-      }
-      clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', onExternalAbort);
-
-      if (!res.ok) {
-        const info = scrub(geminiErrorInfo(res.status, json));
-        const keyProblem = describeKeyProblem(res.status, json);
-        if (keyProblem) throw new AiError('config', keyProblem, info);
-        if (res.status === 404) throw new AiError('config', `Gemini model "${model}" not found — change GEMINI_MODEL in .env`, info);
-        if (res.status === 429 || res.status >= 500) {
-          if (transient++ < 1) { await sleep(1500); continue; }
-          throw res.status === 429
-            ? new AiError('rate_limited', 'Gemini usage limit reached (quota / rate limit)', info)
-            : new AiError('upstream', `Gemini had a server problem (HTTP ${res.status})`, info);
-        }
-        if (res.status === 400 || res.status === 422) {
-          lastErr = new AiError('bad_request', 'Gemini rejected the request format', info);
-          onLog(`request variant "${variant.name}" rejected — ${info} — trying a simpler request`);
-          break;                                   // next variant
-        }
-        throw new AiError('upstream', `Gemini returned HTTP ${res.status}`, info);
-      }
-
-      try {
-        const data = parseGeminiResponse(json);
-        return { data, variant: variant.name };
-      } catch (e) {
-        if (e.code === 'blocked') throw e;
-        lastErr = e;
-        onLog(`variant "${variant.name}": ${e.message}${e.detail ? ' — ' + scrub(e.detail).slice(0, 200) : ''} — trying a simpler request`);
-        break;                                     // next variant
-      }
-    }
-  }
-  throw lastErr || new AiError('upstream', 'Gemini gave no usable answer');
-}
-
-
-// ── NVIDIA (OpenAI-compatible) BACKUP READER ────────────────
-// Used only when every Gemini key / model is busy or out of quota.
-// Same prompt, same JSON shape, so validateParcel() treats the answer exactly like Gemini's.
-const NVIDIA_BASE_DEFAULT = 'https://integrate.api.nvidia.com/v1';
-
-async function callNvidia({ apiKey, model, baseUrl = NVIDIA_BASE_DEFAULT, image, index = 1, total = 1, ocrText = '', fetchImpl = globalThis.fetch, signal = null }) {
-  if (!apiKey) throw new AiError('config', 'NVIDIA_API_KEY is not set on the server');
-  if (typeof fetchImpl !== 'function') throw new AiError('config', 'This Node.js version has no fetch() — install Node 18 or newer');
-  if (!image || !image.base64 || !image.mime) throw new AiError('bad_image', 'Screenshot data is missing');
-  if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
-
-  const url = String(baseUrl).replace(/\/+$/, '') + '/chat/completions';
-  const scrub = t => String(t || '').split(apiKey).join('***');
-  const body = {
-    model, stream: false, temperature: 0.1, max_tokens: 1024,
-    messages: [{
+  for (const variant of OPENROUTER_VARIANTS) {
+    const messages = [];
+    if (variant.system) messages.push({ role: 'system', content: PARCEL_PROMPT });
+    messages.push({
       role: 'user',
       content: [
+        { type: 'text', text: buildUserText(index, total, !variant.system, ocrText) },
         { type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.base64}` } },
-        { type: 'text', text: buildUserText(index, total, true, ocrText) },
       ],
-    }],
-  };
-
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), LIMITS.TIMEOUT_MS);
-  const onExternalAbort = () => ctrl.abort();
-  if (signal) signal.addEventListener('abort', onExternalAbort);
-  let res, json;
-  try {
-    res = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}`, 'Accept': 'application/json' },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
     });
-    json = await res.json().catch(() => null);
-  } catch (e) {
-    if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
-    if (e && e.name === 'AbortError') throw new AiError('timeout', `NVIDIA did not answer within ${LIMITS.TIMEOUT_MS / 1000} seconds`);
-    throw new AiError('network', 'The server could not reach NVIDIA', scrub(networkErrorInfo(e)));
-  } finally {
-    clearTimeout(timer);
-    if (signal) signal.removeEventListener('abort', onExternalAbort);
-  }
+    const body = { model, messages, temperature: 0, max_tokens: 1500, stream: false };
+    if (variant.format) body.response_format = variant.format;
 
-  if (!res.ok) {
-    const m = scrub(String((json && (json.detail || (json.error && json.error.message) || json.message)) || '')).replace(/\s+/g, ' ').slice(0, 250);
-    const info = `NVIDIA HTTP ${res.status}${m ? ': ' + m : ''}`;
-    if (res.status === 401 || res.status === 403) throw new AiError('config', 'NVIDIA rejected the API key — create a new key on build.nvidia.com', info);
-    if (res.status === 404) throw new AiError('config', `NVIDIA model "${model}" not found — check NVIDIA_MODEL in .env`, info);
-    if (res.status === 429) throw new AiError('rate_limited', 'NVIDIA usage limit reached (HTTP 429)', info);
-    if (res.status >= 500) throw new AiError('upstream', `NVIDIA had a server problem (HTTP ${res.status})`, info);
-    throw new AiError('bad_request', 'NVIDIA rejected the request format', info);
-  }
+    const left = deadline - Date.now();
+    if (left <= 0) throw new AiError('timeout', `OpenRouter did not answer within ${timeoutMs / 1000} seconds`, `variant ${variant.name}`);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), left);
+    const onExternalAbort = () => ctrl.abort();
+    if (signal) signal.addEventListener('abort', onExternalAbort);
+    let res, json;
+    try {
+      res = await fetchImpl(OPENROUTER_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'X-Title': 'MA CRM',
+        },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      json = await res.json().catch(() => null);
+    } catch (e) {
+      if (signal && signal.aborted) throw new AiError('aborted', 'Request was cancelled by the browser');
+      if (e && e.name === 'AbortError') throw new AiError('timeout', `OpenRouter did not answer within ${timeoutMs / 1000} seconds`, `variant ${variant.name}`);
+      throw new AiError('network', 'The server could not reach OpenRouter', scrub(networkErrorInfo(e)));
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onExternalAbort);
+    }
 
-  const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
-  let text = choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '';
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  if (!text) throw new AiError('empty', 'NVIDIA returned an empty answer', `finish_reason=${(choice && choice.finish_reason) || 'none'}`);
-  const obj = parseModelJson(text);
-  if (!obj) throw new AiError('invalid_json', 'NVIDIA answer was not readable JSON', text.slice(0, 200));
-  return { data: obj, variant: 'nvidia' };
+    // OpenRouter can also answer HTTP 200 with an "error" object (provider failed mid-way)
+    const errStatus = !res.ok ? res.status : (json && json.error ? Number(json.error.code) || 502 : 0);
+    if (errStatus) {
+      const info = scrub(openRouterErrorInfo(errStatus, json));
+      if (errStatus === 401 || errStatus === 403) throw new AiError('config', 'OpenRouter rejected the API key — check OPENROUTER_API_KEY', info);
+      if (errStatus === 402) throw new AiError('config', 'OpenRouter account has no credits left — add credits on openrouter.ai', info);
+      if (errStatus === 404) throw new AiError('config', `OpenRouter model "${model}" not found or cannot read images — change OPENROUTER_MODEL`, info);
+      if (errStatus === 408) throw new AiError('timeout', 'OpenRouter timed out reading the screenshot', info);
+      if (errStatus === 429) throw new AiError('rate_limited', 'OpenRouter usage limit reached (HTTP 429)', info);
+      if (errStatus === 400 || errStatus === 422) {
+        lastErr = new AiError('bad_request', 'OpenRouter rejected the request format', info);
+        onLog(`request variant "${variant.name}" rejected — ${info} — trying a simpler request`);
+        continue;                                   // next variant
+      }
+      throw new AiError('upstream', `OpenRouter had a problem answering (HTTP ${errStatus})`, info);
+    }
+
+    try {
+      return { data: parseOpenRouterResponse(json), variant: variant.name, model: (json && json.model) || model };
+    } catch (e) {
+      if (e.code === 'blocked') throw e;
+      lastErr = e;
+      onLog(`variant "${variant.name}": ${e.message}${e.detail ? ' — ' + scrub(e.detail).slice(0, 200) : ''} — trying a simpler request`);
+    }
+  }
+  throw lastErr || new AiError('upstream', 'OpenRouter gave no usable answer');
 }
+
+// NVIDIA base URL — used only by the optional WhatsApp message writer (whatsapp-workflow.js), not by extraction.
+const NVIDIA_BASE_DEFAULT = 'https://integrate.api.nvidia.com/v1';
 
 // ── API KEY HELPERS ─────────────────────────────────────────
 // Keys never contain spaces or quotes, so anything after the first
@@ -414,63 +347,41 @@ function maskKey(k) {
   return k ? `${k.slice(0, 6)}…${k.slice(-4)} (${k.length} chars)` : '(none)';
 }
 
-// Turns Google's error into a plain sentence when the problem is the key itself.
-function describeKeyProblem(status, json) {
-  const err = (json && json.error) || {};
-  const msg = String(err.message || '');
-  const reasons = (Array.isArray(err.details) ? err.details : []).map(d => d && d.reason).filter(Boolean).join(' ');
-  const all = msg + ' ' + reasons + ' ' + (err.status || '');
-  if (/API_KEY_INVALID|API key not valid|ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(all) || status === 401)
-    return 'Gemini rejected the API key — copy it again from AI Studio (no spaces), or create a new key';
-  if (/SERVICE_DISABLED|has not been used in project|is disabled/i.test(all))
-    return 'The Gemini API is not enabled for this key\'s Google project — create the key from AI Studio';
-  if (/leaked|blocked|unrestricted|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_IP_ADDRESS_BLOCKED/i.test(all))
-    return 'Google blocked this API key — create a new key in AI Studio';
-  if (status === 403) return 'Gemini refused this API key (permission denied) — create a new key in AI Studio';
-  return null;
-}
-
-// Cheap check at server start: does the key work and does the model exist?
-// Uses the model info endpoint, so it costs no tokens.
-async function verifyGeminiKey({ apiKey, model, fetchImpl = globalThis.fetch, timeoutMs = 15000 }) {
+// Cheap check at server start: does the OpenRouter key work? (GET /key costs no tokens.)
+async function verifyOpenRouterKey({ apiKey, model, fetchImpl = globalThis.fetch, timeoutMs = 15000 }) {
   if (!apiKey) return { state: 'off', message: 'No API key' };
   if (typeof fetchImpl !== 'function') return { state: 'error', message: 'This Node.js version has no fetch() — install Node 18 or newer' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(`${GEMINI_BASE}/${encodeURIComponent(model)}`, {
-      method: 'GET', headers: { 'x-goog-api-key': apiKey }, signal: ctrl.signal,
-    });
-    const json = await res.json().catch(() => null);
-    if (res.ok) return { state: 'ok', message: `Key accepted, model ${model} available` };
-    const keyProblem = describeKeyProblem(res.status, json);
-    if (keyProblem) return { state: 'key_rejected', message: keyProblem };
-    if (res.status === 404) return { state: 'model_not_found', message: `Model "${model}" not found — change GEMINI_MODEL in .env` };
-    if (res.status === 429) return { state: 'ok', message: 'Key accepted (rate limit currently reached)' };
-    return { state: 'error', message: `Gemini answered HTTP ${res.status}` };
+    const res = await fetchImpl(OPENROUTER_KEY_URL, { method: 'GET', headers: { 'Authorization': `Bearer ${apiKey}` }, signal: ctrl.signal });
+    if (res.ok) return { state: 'ok', message: `OpenRouter key accepted, model ${model}` };
+    if (res.status === 401 || res.status === 403) return { state: 'key_rejected', message: 'OpenRouter rejected the API key — check OPENROUTER_API_KEY' };
+    if (res.status === 402) return { state: 'key_rejected', message: 'OpenRouter account has no credits left' };
+    if (res.status === 429) return { state: 'ok', message: 'OpenRouter key accepted (rate limit currently reached)' };
+    return { state: 'error', message: `OpenRouter answered HTTP ${res.status}` };
   } catch (e) {
     return { state: 'unreachable', message: e && e.name === 'AbortError'
-      ? 'Gemini did not answer in time — check the internet connection'
-      : 'Could not reach Gemini — check the internet connection / firewall' };
+      ? 'OpenRouter did not answer in time — check the internet connection'
+      : 'Could not reach OpenRouter — check the internet connection / firewall' };
   } finally {
     clearTimeout(timer);
   }
 }
 
-function parseGeminiResponse(json) {
-  if (!json || typeof json !== 'object') throw new AiError('empty', 'Gemini sent an empty response');
-  const cand = Array.isArray(json.candidates) ? json.candidates[0] : null;
-  if (!cand) {
-    if (json.promptFeedback && json.promptFeedback.blockReason) throw new AiError('blocked', 'Gemini refused to read this screenshot', json.promptFeedback.blockReason);
-    throw new AiError('empty', 'Gemini returned no answer');
-  }
-  const fr = cand.finishReason || '';
-  if (['SAFETY', 'SPII', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION', 'IMAGE_SAFETY'].includes(fr)) throw new AiError('blocked', 'Gemini refused to read this screenshot', fr);
-  const parts = (cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : [];
-  const text = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('').trim();
-  if (!text) throw new AiError('empty', fr === 'MAX_TOKENS' ? 'Gemini answer was cut off before any data' : 'Gemini returned an empty answer', `finishReason=${fr || 'none'}`);
+function parseOpenRouterResponse(json) {
+  if (!json || typeof json !== 'object') throw new AiError('empty', 'OpenRouter sent an empty response');
+  const choice = Array.isArray(json.choices) ? json.choices[0] : null;
+  if (!choice) throw new AiError('empty', 'OpenRouter returned no answer');
+  const fr = String(choice.finish_reason || choice.native_finish_reason || '');
+  if (/content_filter|safety|blocked/i.test(fr)) throw new AiError('blocked', 'The AI refused to read this screenshot', fr);
+  const msg = choice.message || {};
+  let text = typeof msg.content === 'string' ? msg.content
+    : Array.isArray(msg.content) ? msg.content.map(p => (p && typeof p.text === 'string' ? p.text : '')).join('') : '';
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!text) throw new AiError('empty', fr === 'length' ? 'OpenRouter answer was cut off before any data' : 'OpenRouter returned an empty answer', `finish_reason=${fr || 'none'}`);
   const obj = parseModelJson(text);
-  if (!obj) throw new AiError('invalid_json', 'Gemini answer was not readable JSON', text.slice(0, 200));
+  if (!obj) throw new AiError('invalid_json', 'OpenRouter answer was not readable JSON', text.slice(0, 200));
   return obj;
 }
 
@@ -772,9 +683,9 @@ function isoToParts(iso) {
 }
 
 module.exports = {
-  LIMITS, AiError, SERVICE_DEFAULT, PARCEL_PROMPT, PARCEL_SCHEMA, REQUEST_VARIANTS,
+  LIMITS, AiError, SERVICE_DEFAULT, PARCEL_PROMPT, PARCEL_SCHEMA, OPENROUTER_VARIANTS, OPENROUTER_URL,
   sanitizeText, normalizePhone, phoneKey, phoneKeysFromField, normalizeEmail, parseAmount, parseCodAmount, parseISODate,
-  decodeImage, callGemini, callNvidia, NVIDIA_BASE_DEFAULT, parseGeminiResponse, parseModelJson,
+  decodeImage, callOpenRouter, NVIDIA_BASE_DEFAULT, parseOpenRouterResponse, parseModelJson,
   validateParcel, mergeParcels, validateSavePayload, isoToParts,
-  cleanApiKey, maskKey, describeKeyProblem, verifyGeminiKey,
+  cleanApiKey, maskKey, verifyOpenRouterKey,
 };
