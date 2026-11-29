@@ -26,9 +26,45 @@ function toBase64(buf) {
   return btoa(bin);
 }
 
+// Only WhatsApp Web click-to-chat links are accepted from the CRM page:
+// https://web.whatsapp.com/send?phone=<digits>[&text=...]
+function safeChatUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '')); } catch (e) { return null; }
+  if (u.protocol !== 'https:' || u.hostname !== 'web.whatsapp.com' || u.port || u.username || u.password) return null;
+  if (u.pathname !== '/send') return null;
+  const phone = u.searchParams.get('phone') || '';
+  if (!/^\d{7,15}$/.test(phone)) return null;
+  const out = new URL('https://web.whatsapp.com/send');
+  out.searchParams.set('phone', phone);
+  const text = u.searchParams.get('text');
+  if (text != null) out.searchParams.set('text', text);
+  return out.toString();
+}
+
+// "Open WhatsApp Chat": reuse the WhatsApp Web tab that is already open (prefer one in the
+// CRM's own window), point it at the customer's chat and bring it to the front.
+// Only when no WhatsApp Web tab exists at all is a new one created.
+async function openChat(rawUrl, tab) {
+  const url = safeChatUrl(rawUrl);
+  if (!url) return { ok: false, error: 'Not a WhatsApp Web chat link' };
+  const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
+  const winId = tab ? tab.windowId : undefined;
+  const target = tabs.find(t => t.windowId === winId) || tabs[0];
+  if (target) {
+    await chrome.tabs.update(target.id, { url, active: true });
+    if (target.windowId !== winId) await chrome.windows.update(target.windowId, { focused: true }).catch(() => {});
+    return { ok: true, mode: 'reused', tabId: target.id };
+  }
+  const created = await chrome.tabs.create({ url, active: true, windowId: winId });
+  return { ok: true, mode: 'created', tabId: created && created.id };
+}
+
 async function handle(msg, sender) {
   const tab = sender.tab;
   switch (msg.type) {
+    case 'open-chat':
+      return openChat(msg.url, tab);
     case 'crm-poll': {
       if (tab && tab.url) await chrome.storage.local.set({ crmBase: new URL(tab.url).origin });
       const r = await post('/api/wa-bridge/crm-poll', { version: VERSION });

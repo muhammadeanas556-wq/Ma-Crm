@@ -7513,9 +7513,12 @@ function dispOpenChat() {
   const text = dispCurrentText().trim();
   if (!text) { toast('Message khali hai', false); return; }
   const url = dispChatUrl(d.phone.number, text);
+  const box = document.getElementById('dispBlocked');
+  // MA CRM WhatsApp extension installed → it reuses the WhatsApp Web tab that is already open
+  // (even one you opened yourself) and only opens a new tab when none exists.
+  if (!DISP_MOBILE && document.documentElement.dataset.macrmOpenChat === '1') { dispOpenViaExtension(url, d, box); return; }
   let w = null;
   try { w = window.open(url, DISP_WINDOW); } catch (e) { console.warn('[dispatch] open:', e); }
-  const box = document.getElementById('dispBlocked');
   if (!w) {
     if (box) box.innerHTML = `<div class="disp-note" style="margin:10px 0 0">Browser ne naya tab block kar diya. Address bar mein pop-up allow karein, ya yeh link kholein: <a href="${esc(url)}" target="${DISP_WINDOW}" rel="noopener" onclick="dispMarkOpened()" style="color:var(--accent2);font-weight:700">Open chat with ${esc(d.phone.display)}</a></div>`;
     return;
@@ -7523,6 +7526,24 @@ function dispOpenChat() {
   try { w.opener = null; w.focus(); } catch (e) { /* cross-origin — fine */ }
   if (box) box.innerHTML = '';
   dispMarkOpened();
+}
+
+// Asks the extension (crm.js bridge) to open the chat in the existing WhatsApp Web tab.
+// If the extension does not answer, the normal clickable link is shown instead.
+function dispOpenViaExtension(url, d, box) {
+  const id = 'oc' + Date.now() + Math.random().toString(36).slice(2, 8);
+  let done = false;
+  const finish = r => {
+    if (done) return; done = true;
+    window.removeEventListener('message', onMsg); clearTimeout(timer);
+    if (r && r.ok) { if (box) box.innerHTML = ''; dispMarkOpened(); return; }
+    console.warn('[dispatch] extension open-chat:', r && r.error || 'no answer');
+    if (box) box.innerHTML = `<div class="disp-note" style="margin:10px 0 0">WhatsApp tab khul nahi saka. Yeh link kholein: <a href="${esc(url)}" target="${DISP_WINDOW}" rel="noopener" onclick="dispMarkOpened()" style="color:var(--accent2);font-weight:700">Open chat with ${esc(d.phone.display)}</a></div>`;
+  };
+  const onMsg = ev => { if (ev.source === window && ev.data && ev.data.macrm === 'open-chat-res' && ev.data.id === id) finish(ev.data); };
+  const timer = setTimeout(() => finish(null), 4000);
+  window.addEventListener('message', onMsg);
+  window.postMessage({ macrm: 'open-chat-req', id, url }, window.location.origin);
 }
 
 async function dispMarkOpened() {
